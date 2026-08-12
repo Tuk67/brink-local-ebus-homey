@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Bypass hysteresis", "nl": "Bypasshysterese" },
+  "getable": true, "setable": true, "uiComponent": "slider", "units": { "en": "°C", "nl": "°C" }, "min": 0, "max": 5, "step": 0.5, "decimals": 1
+}

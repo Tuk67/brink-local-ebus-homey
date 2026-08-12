@@ -4,8 +4,11 @@ from pathlib import Path
 Import("env")
 
 def get_firmware_specifier_build_flag():
+    configured_version = env.GetProjectOption("custom_firmware_version", "").strip()
     force_version_file = Path("force_version.txt")
-    if force_version_file.exists():
+    if configured_version:
+        build_version = configured_version
+    elif force_version_file.exists():
         build_version = force_version_file.read_text(encoding="utf-8").strip()
         if not build_version:
             raise ValueError("force_version.txt exists but is empty")

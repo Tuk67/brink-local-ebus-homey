@@ -1,0 +1,9 @@
+{
+  "type": "boolean",
+  "title": { "en": "Bypass open", "nl": "Bypass open" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "titleTrue": { "en": "Open", "nl": "Open" },
+  "titleFalse": { "en": "Not open", "nl": "Niet open" }
+}

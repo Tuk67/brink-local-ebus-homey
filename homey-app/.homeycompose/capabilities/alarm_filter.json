@@ -1,0 +1,9 @@
+{
+  "type": "boolean",
+  "title": { "en": "Filter notification", "nl": "Filtermelding" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "titleTrue": { "en": "Replace filter", "nl": "Filter vervangen" },
+  "titleFalse": { "en": "Filter clean", "nl": "Filter schoon" }
+}

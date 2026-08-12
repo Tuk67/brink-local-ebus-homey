@@ -17,6 +17,7 @@
 #endif
 
 #include "HttpUtils.hpp"
+#include "BrinkAuth.hpp"
 #include "Logger.hpp"
 #include "main.hpp"
 #include "http.hpp"
@@ -75,6 +76,7 @@ void UpgradeManager::resetUploadState() {
 }
 
 esp_err_t UpgradeManager::handleUpload(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   resetUploadState();
   prepareForUpgrade();
 
@@ -364,6 +366,7 @@ bool UpgradeManager::performHttpUpgrade(const std::string& url,
 }
 
 esp_err_t UpgradeManager::handleHttpUpgrade(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   preUpgradeDone_ = false;
 
   cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());

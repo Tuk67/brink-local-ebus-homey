@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  policy-and-homey:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Firmware policy tests
+        run: python -m unittest discover -s test -p 'test_*.py'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: homey-app/package-lock.json
+      - name: Homey dependencies
+        working-directory: homey-app
+        run: npm ci
+      - name: Homey tests
+        working-directory: homey-app
+        run: npm test
+      - name: Homey validation
+        working-directory: homey-app
+        run: npm run validate
+
+  firmware-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment:
+          - esp32-c3-brink-semantic
+          - esp32-c3-brink-semantic-300
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO
+        run: pip install platformio==6.1.19
+      - name: Build ${{ matrix.environment }}
+        run: pio run -e ${{ matrix.environment }}

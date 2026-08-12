@@ -1,0 +1,18 @@
+{
+  "name": "ebus",
+  "version": "1.0.0",
+  "description": "C++ library for eBUS communication",
+  "keywords": "ebus, heating",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yuhu-/ebus.git"
+  },
+  "authors": {
+    "name": "Roland Jax",
+    "email": "roland.jax@liwest.at",
+    "maintainer": true
+  },
+  "license": "GPL-3.0",
+  "frameworks": "*",
+  "platforms": "*"
+}

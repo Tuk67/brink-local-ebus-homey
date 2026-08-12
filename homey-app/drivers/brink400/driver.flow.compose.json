@@ -1,0 +1,107 @@
+{
+  "triggers": [
+    {
+      "id": "bypass_changed",
+      "title": { "en": "The bypass status changed", "nl": "De bypassstatus is veranderd" },
+      "tokens": [{ "name": "status", "type": "string", "title": { "en": "Status", "nl": "Status" } }]
+    },
+    {
+      "id": "fan_mode_changed",
+      "title": { "en": "The fan mode changed", "nl": "De ventilatiestand is veranderd" },
+      "tokens": [{ "name": "mode", "type": "string", "title": { "en": "Mode", "nl": "Stand" } }]
+    },
+    {
+      "id": "outside_temperature_changed",
+      "title": { "en": "The outside temperature changed", "nl": "De buitentemperatuur is veranderd" },
+      "tokens": [{ "name": "temperature", "type": "number", "title": { "en": "Temperature", "nl": "Temperatuur" } }]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "bypass_is_open",
+      "title": { "en": "!{{The bypass is open|The bypass is not open}}", "nl": "!{{De bypass is open|De bypass is niet open}}" }
+    },
+    {
+      "id": "fan_mode_is",
+      "title": { "en": "!{{The fan mode is...|The fan mode is not...}}", "nl": "!{{De ventilatiestand is...|De ventilatiestand is niet...}}" },
+      "titleFormatted": { "en": "!{{The fan mode is|The fan mode is not}} [[mode]]", "nl": "!{{De ventilatiestand is|De ventilatiestand is niet}} [[mode]]" },
+      "args": [{
+        "name": "mode", "type": "dropdown", "title": { "en": "Mode", "nl": "Stand" },
+        "values": [
+          { "id": "holiday", "title": { "en": "Holiday", "nl": "Vakantie" } },
+          { "id": "reduced", "title": { "en": "Reduced", "nl": "Stand 1" } },
+          { "id": "normal", "title": { "en": "Normal", "nl": "Stand 2" } },
+          { "id": "high", "title": { "en": "High", "nl": "Stand 3" } }
+        ]
+      }]
+    },
+    {
+      "id": "inside_temperature_above",
+      "title": { "en": "!{{Inside temperature is above...|Inside temperature is not above...}}", "nl": "!{{Binnentemperatuur is hoger dan...|Binnentemperatuur is niet hoger dan...}}" },
+      "titleFormatted": { "en": "!{{Inside temperature is above|Inside temperature is not above}} [[temperature]] °C", "nl": "!{{Binnentemperatuur is hoger dan|Binnentemperatuur is niet hoger dan}} [[temperature]] °C" },
+      "args": [{ "name": "temperature", "type": "number", "title": { "en": "Temperature", "nl": "Temperatuur" }, "min": -10, "max": 50, "step": 0.5 }]
+    },
+    {
+      "id": "outside_temperature_above",
+      "title": { "en": "!{{Outside temperature is above...|Outside temperature is not above...}}", "nl": "!{{Buitentemperatuur is hoger dan...|Buitentemperatuur is niet hoger dan...}}" },
+      "titleFormatted": { "en": "!{{Outside temperature is above|Outside temperature is not above}} [[temperature]] °C", "nl": "!{{Buitentemperatuur is hoger dan|Buitentemperatuur is niet hoger dan}} [[temperature]] °C" },
+      "args": [{ "name": "temperature", "type": "number", "title": { "en": "Temperature", "nl": "Temperatuur" }, "min": -30, "max": 50, "step": 0.5 }]
+    },
+    {
+      "id": "outside_cooler_than_inside",
+      "title": { "en": "!{{Outside is cooler than inside|Outside is not cooler than inside}}", "nl": "!{{Buiten is koeler dan binnen|Buiten is niet koeler dan binnen}}" },
+      "titleFormatted": { "en": "!{{Outside is at least|Outside is not at least}} [[difference]] °C cooler than inside", "nl": "!{{Buiten is minstens|Buiten is niet minstens}} [[difference]] °C koeler dan binnen" },
+      "args": [{ "name": "difference", "type": "number", "title": { "en": "Difference", "nl": "Verschil" }, "min": 0, "max": 20, "step": 0.5 }]
+    }
+  ],
+  "actions": [
+    {
+      "id": "set_fan_mode",
+      "title": { "en": "Set fan mode", "nl": "Zet ventilatiestand" },
+      "titleFormatted": { "en": "Set fan mode to [[mode]]", "nl": "Zet ventilatiestand op [[mode]]" },
+      "args": [{
+        "name": "mode", "type": "dropdown", "title": { "en": "Mode", "nl": "Stand" },
+        "values": [
+          { "id": "holiday", "title": { "en": "Holiday", "nl": "Vakantie" } },
+          { "id": "reduced", "title": { "en": "Reduced", "nl": "Stand 1" } },
+          { "id": "normal", "title": { "en": "Normal", "nl": "Stand 2" } },
+          { "id": "high", "title": { "en": "High", "nl": "Stand 3" } }
+        ]
+      }]
+    },
+    {
+      "id": "set_profile_flow",
+      "title": { "en": "Set profile flow", "nl": "Zet debiet van stand" },
+      "titleFormatted": { "en": "Set profile [[profile]] to [[flow]] m³/h", "nl": "Zet stand [[profile]] op [[flow]] m³/h" },
+      "args": [
+        { "name": "profile", "type": "dropdown", "title": { "en": "Profile", "nl": "Stand" }, "values": [{ "id": "1", "title": { "en": "1", "nl": "1" } }, { "id": "2", "title": { "en": "2", "nl": "2" } }, { "id": "3", "title": { "en": "3", "nl": "3" } }] },
+        { "name": "flow", "type": "number", "title": { "en": "Flow", "nl": "Debiet" }, "min": 50, "max": 400, "step": 5 }
+      ]
+    },
+    {
+      "id": "set_bypass_mode",
+      "title": { "en": "Set bypass mode", "nl": "Zet bypassmodus" },
+      "titleFormatted": { "en": "Set bypass to [[mode]]", "nl": "Zet bypass op [[mode]]" },
+      "args": [{
+        "name": "mode", "type": "dropdown", "title": { "en": "Mode", "nl": "Modus" },
+        "values": [
+          { "id": "auto", "title": { "en": "Automatic", "nl": "Automatisch" } },
+          { "id": "closed", "title": { "en": "Closed", "nl": "Dicht" } },
+          { "id": "open", "title": { "en": "Open", "nl": "Open" } }
+        ]
+      }]
+    },
+    {
+      "id": "set_bypass_temperature",
+      "title": { "en": "Set bypass temperature", "nl": "Zet bypasstemperatuur" },
+      "titleFormatted": { "en": "Set bypass temperature to [[temperature]] °C", "nl": "Zet bypasstemperatuur op [[temperature]] °C" },
+      "args": [{ "name": "temperature", "type": "number", "title": { "en": "Temperature", "nl": "Temperatuur" }, "min": 15, "max": 35, "step": 0.5 }]
+    },
+    {
+      "id": "set_bypass_hysteresis",
+      "title": { "en": "Set bypass hysteresis", "nl": "Zet bypasshysterese" },
+      "titleFormatted": { "en": "Set bypass hysteresis to [[hysteresis]] °C", "nl": "Zet bypasshysterese op [[hysteresis]] °C" },
+      "args": [{ "name": "hysteresis", "type": "number", "title": { "en": "Hysteresis", "nl": "Hysterese" }, "min": 0, "max": 5, "step": 0.5 }]
+    }
+  ]
+}

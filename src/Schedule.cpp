@@ -6,8 +6,14 @@
 #include <freertos/queue.h>
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 
+#include "BrinkSafety.hpp"
+#include "BrinkReadCatalog.hpp"
+#include "BrinkTarget.hpp"
 #include "DeviceManager.hpp"
+#include "BrinkWriteCatalog.hpp"
 #include "Logger.hpp"
 #include "Mqtt.hpp"
 #include "Store.hpp"
@@ -26,6 +32,90 @@ static constexpr uint8_t PRIO_SEND = 4;      // manual send
 static constexpr uint8_t PRIO_SCHEDULE = 3;  // schedule commands
 static constexpr uint8_t PRIO_SCAN = 2;      // manual scan
 static constexpr uint8_t PRIO_FULLSCAN = 1;  // manual full scan
+
+namespace {
+const std::map<std::string, std::vector<uint8_t>> kAllowedBrinkReads = {
+    {"FanMode", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x01}},
+    {"BypassStatus", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x0e}},
+    {"OutsideTemperature", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x08}},
+#if defined(BRINK_SEMANTIC_API)
+    {"ActualInletFlow", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x0b}},
+    {"ActualExhaustFlow", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x0c}},
+    {"SwitchPosition", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x06}},
+    {"DipswitchValue", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x04}},
+    {"InsideTemperature", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x07}},
+    {"FilterNotification", {brink::kTargetSlave, 0x40, 0x22, 0x01, 0x18}},
+    {"AirFlowRateMode0", {brink::kTargetSlave, 0x40, 0x50, 0x01, 0x21}},
+    {"AirFlowRateMode1", {brink::kTargetSlave, 0x40, 0x50, 0x01, 0x01}},
+    {"AirFlowRateMode2", {brink::kTargetSlave, 0x40, 0x50, 0x01, 0x02}},
+    {"AirFlowRateMode3", {brink::kTargetSlave, 0x40, 0x50, 0x01, 0x03}},
+    {"BypassTemperature", {brink::kTargetSlave, 0x40, 0x50, 0x01, 0x04}},
+    {"BypassHysteresis", {brink::kTargetSlave, 0x40, 0x50, 0x01, 0x30}},
+#endif
+};
+
+#if defined(BRINK_SEMANTIC_API)
+const std::array<std::string, 8> kAutomaticBrinkReads = {
+    "FanMode",          "ActualInletFlow",  "ActualExhaustFlow",
+    "SwitchPosition",  "BypassStatus",     "InsideTemperature",
+    "OutsideTemperature", "FilterNotification"};
+const std::array<std::string, 7> kSlowAutomaticBrinkReads = {
+    "DipswitchValue",   "AirFlowRateMode0", "AirFlowRateMode1",
+    "AirFlowRateMode2", "AirFlowRateMode3", "BypassTemperature",
+    "BypassHysteresis"};
+#else
+const std::array<std::string, 3> kAutomaticBrinkReads = {
+    "FanMode", "BypassStatus", "OutsideTemperature"};
+#endif
+
+const char* fanModeName(const int32_t value) {
+  switch (value) {
+    case 0: return "Holiday";
+    case 1: return "Reduced";
+    case 2: return "Normal";
+    case 3: return "High";
+    case 4: return "Auto";
+    default: return "Unknown";
+  }
+}
+
+const char* bypassStatusName(const int32_t value) {
+  switch (value) {
+    case 0: return "Initializing";
+    case 1: return "Opening";
+    case 2: return "Closing";
+    case 3: return "Open";
+    case 4: return "Closed";
+    case 5: return "Error";
+    case 6: return "Calibrating";
+    case 255: return "Error";
+    default: return "Unknown";
+  }
+}
+
+const char* deviceModelName(const int32_t value) {
+  switch (value) {
+    case 4: return "Excellent400Plus";
+    case 5: return "Excellent400Basic";
+    case 6: return "Excellent300Plus";
+    case 7: return "Excellent300Basic";
+    default: return "Unknown";
+  }
+}
+
+bool isAllowedBrinkRead(const std::vector<uint8_t>& command) {
+  const bool basic =
+      std::any_of(kAllowedBrinkReads.begin(), kAllowedBrinkReads.end(),
+                  [&command](const auto& entry) {
+                    return entry.second == command;
+                  });
+#if defined(BRINK_DIAGNOSTIC_READS)
+  if (basic) return true;
+  return brink::isDiagnosticReadCommand(command);
+#endif
+  return basic;
+}
+}  // namespace
 
 portMUX_TYPE commandMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -50,7 +140,13 @@ void Schedule::start(ebus::Bus* bus, ebus::Request* request,
       eventQueue.try_push(event);
     });
 
+#if !defined(BRINK_PASSIVE_ONLY) && !defined(BRINK_READ_ONLY)
     ebusHandler->setReactiveMasterSlaveCallback(reactiveMasterSlaveCallback);
+#elif defined(BRINK_READ_ONLY)
+    logger.info("Read-only mode: reactive bus traffic disabled");
+#else
+    logger.info("Passive-only mode: reactive and active bus traffic disabled");
+#endif
 
     ebusHandler->setTelegramCallback(
         [this](const ebus::MessageType& messageType,
@@ -130,6 +226,253 @@ void Schedule::handleSend(const std::vector<std::string>& commands) {
 
 void Schedule::handleWrite(const std::vector<uint8_t>& command) {
   enqueueCommand({Mode::write, PRIO_SEND, command, nullptr});
+}
+
+bool Schedule::handleAllowedRead(const std::string& key) {
+#if defined(BRINK_READ_ONLY)
+  if (activeCommand != nullptr ||
+      allowedReadState == "queued" || allowedReadState == "sending" ||
+      allowedWriteState == "queued" || allowedWriteState == "sending")
+    return false;
+  lastAutomaticRead = (uint32_t)(esp_timer_get_time() / 1000ULL);
+  return queueAllowedRead(key);
+#else
+  (void)key;
+  return false;
+#endif
+}
+
+bool Schedule::handleAllowedWrite(const std::string& key,
+                                  const int32_t rawValue) {
+#if defined(BRINK_DIAGNOSTIC_WRITES) || defined(BRINK_SEMANTIC_API)
+  if (activeCommand != nullptr || allowedReadState == "queued" ||
+      allowedReadState == "sending" || allowedWriteState == "queued" ||
+      allowedWriteState == "sending")
+    return false;
+  std::vector<uint8_t> command;
+#if defined(BRINK_SEMANTIC_API)
+  if (!brink::semanticWriteCommand(key, rawValue, &command)) return false;
+#else
+  if (!brink::diagnosticWriteCommand(key, rawValue, &command)) return false;
+#endif
+  lastAutomaticRead = (uint32_t)(esp_timer_get_time() / 1000ULL);
+  allowedWriteKey = key;
+  allowedWriteRawValue = rawValue;
+  allowedWriteState = "queued";
+  allowedWriteMaster.clear();
+  allowedWriteSlave.clear();
+  enqueueCommand({Mode::write, PRIO_SEND, command, nullptr});
+  return true;
+#else
+  (void)key;
+  (void)rawValue;
+  return false;
+#endif
+}
+
+const std::string Schedule::getAllowedWriteResultJson() const {
+  cJSON* doc = cJSON_CreateObject();
+  cJSON_AddStringToObject(doc, "key", allowedWriteKey.c_str());
+  cJSON_AddNumberToObject(doc, "raw_value", allowedWriteRawValue);
+  cJSON_AddStringToObject(doc, "state", allowedWriteState.c_str());
+  cJSON_AddStringToObject(doc, "master",
+                          ebus::to_string(allowedWriteMaster).c_str());
+  cJSON_AddStringToObject(doc, "slave",
+                          ebus::to_string(allowedWriteSlave).c_str());
+  char* printed = cJSON_PrintUnformatted(doc);
+  std::string payload = printed != nullptr ? printed : "{}";
+  if (printed != nullptr) cJSON_free(printed);
+  cJSON_Delete(doc);
+  return payload;
+}
+
+const std::string Schedule::getBrinkSemanticCommandJson() const {
+  cJSON* doc = cJSON_CreateObject();
+  cJSON_AddStringToObject(doc, "state", allowedWriteState.c_str());
+  if (allowedWriteKey == "FanModeAlternative") {
+    cJSON_AddStringToObject(doc, "action", "set_mode");
+    std::string target = fanModeName(allowedWriteRawValue);
+    std::transform(target.begin(), target.end(), target.begin(), ::tolower);
+    cJSON_AddStringToObject(doc, "mode", target.c_str());
+  } else if (allowedWriteKey.rfind("AirFlowRateMode", 0) == 0 &&
+             allowedWriteKey.size() == 16) {
+    cJSON_AddStringToObject(doc, "action", "set_profile_flow");
+    cJSON_AddNumberToObject(doc, "profile", allowedWriteKey.back() - '0');
+    cJSON_AddNumberToObject(doc, "flow_m3h", allowedWriteRawValue);
+  } else if (allowedWriteKey == "OperationBypassValve") {
+    cJSON_AddStringToObject(doc, "action", "set_bypass");
+    const char* target = allowedWriteRawValue == 0
+                             ? "auto"
+                             : (allowedWriteRawValue == 1 ? "closed" : "open");
+    cJSON_AddStringToObject(doc, "mode", target);
+  } else if (allowedWriteKey == "BypassTemperature") {
+    cJSON_AddStringToObject(doc, "action", "set_bypass_temperature");
+    cJSON_AddNumberToObject(doc, "temperature_c", allowedWriteRawValue / 10.0);
+  } else if (allowedWriteKey == "BypassHysteresis") {
+    cJSON_AddStringToObject(doc, "action", "set_bypass_hysteresis");
+    cJSON_AddNumberToObject(doc, "hysteresis_c", allowedWriteRawValue / 10.0);
+  } else {
+    cJSON_AddNullToObject(doc, "action");
+  }
+  char* printed = cJSON_PrintUnformatted(doc);
+  std::string payload = printed != nullptr ? printed : "{}";
+  if (printed != nullptr) cJSON_free(printed);
+  cJSON_Delete(doc);
+  return payload;
+}
+
+bool Schedule::queueAllowedRead(const std::string& key) {
+#if defined(BRINK_READ_ONLY)
+  const auto it = kAllowedBrinkReads.find(key);
+  std::vector<uint8_t> command;
+  if (it != kAllowedBrinkReads.end()) {
+    command = it->second;
+#if defined(BRINK_DIAGNOSTIC_READS)
+  } else if (!brink::diagnosticReadCommand(key, &command)) {
+    return false;
+#else
+  } else {
+    return false;
+#endif
+  }
+  allowedReadKey = key;
+  allowedReadState = "queued";
+  allowedReadMaster.clear();
+  allowedReadSlave.clear();
+  enqueueCommand({Mode::read, PRIO_SEND, command, nullptr});
+  return true;
+#else
+  (void)key;
+  return false;
+#endif
+}
+
+const std::string Schedule::getAllowedReadResultJson() const {
+  cJSON* doc = cJSON_CreateObject();
+  cJSON_AddStringToObject(doc, "key", allowedReadKey.c_str());
+  cJSON_AddStringToObject(doc, "state", allowedReadState.c_str());
+  cJSON_AddStringToObject(doc, "master",
+                          ebus::to_string(allowedReadMaster).c_str());
+  cJSON_AddStringToObject(doc, "slave",
+                          ebus::to_string(allowedReadSlave).c_str());
+  char* printed = cJSON_PrintUnformatted(doc);
+  std::string payload = printed != nullptr ? printed : "{}";
+  if (printed != nullptr) cJSON_free(printed);
+  cJSON_Delete(doc);
+  return payload;
+}
+
+const std::string Schedule::getBrinkStatusJson() const {
+  const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000ULL);
+  cJSON* doc = cJSON_CreateObject();
+  cJSON_AddNumberToObject(doc, "schema_version", 1);
+  cJSON_AddStringToObject(doc, "target_slave", brink::kTargetSlaveHex);
+  cJSON_AddStringToObject(doc, "target_family", brink::kTargetFamily);
+  cJSON_AddBoolToObject(doc, "ready", fanModeCache.valid &&
+                                         bypassStatusCache.valid &&
+                                         outsideTemperatureCache.valid);
+
+  if (fanModeCache.valid) {
+    cJSON_AddStringToObject(doc, "fan_mode", fanModeName(fanModeCache.raw));
+    cJSON_AddNumberToObject(doc, "fan_mode_code", fanModeCache.raw);
+    cJSON_AddNumberToObject(doc, "fan_mode_age_ms", now - fanModeCache.updated);
+  } else {
+    cJSON_AddNullToObject(doc, "fan_mode");
+    cJSON_AddNullToObject(doc, "fan_mode_code");
+    cJSON_AddNullToObject(doc, "fan_mode_age_ms");
+  }
+
+  if (bypassStatusCache.valid) {
+    cJSON_AddStringToObject(doc, "bypass_status",
+                            bypassStatusName(bypassStatusCache.raw));
+    cJSON_AddNumberToObject(doc, "bypass_status_code", bypassStatusCache.raw);
+    cJSON_AddNumberToObject(doc, "bypass_status_age_ms",
+                            now - bypassStatusCache.updated);
+  } else {
+    cJSON_AddNullToObject(doc, "bypass_status");
+    cJSON_AddNullToObject(doc, "bypass_status_code");
+    cJSON_AddNullToObject(doc, "bypass_status_age_ms");
+  }
+
+  if (outsideTemperatureCache.valid) {
+    cJSON_AddNumberToObject(doc, "outside_temperature_c",
+                            outsideTemperatureCache.raw / 10.0);
+    cJSON_AddNumberToObject(doc, "outside_temperature_age_ms",
+                            now - outsideTemperatureCache.updated);
+  } else {
+    cJSON_AddNullToObject(doc, "outside_temperature_c");
+    cJSON_AddNullToObject(doc, "outside_temperature_age_ms");
+  }
+
+#if defined(BRINK_SEMANTIC_API)
+  auto getCached = [this](const char* key) -> const CachedBrinkValue* {
+    const auto it = selectedBrinkCache.find(key);
+    return it == selectedBrinkCache.end() || !it->second.valid
+               ? nullptr
+               : &it->second;
+  };
+  auto addNumber = [doc, now, &getCached](const char* key,
+                                          const char* jsonKey,
+                                          const double divisor = 1.0) {
+    const CachedBrinkValue* cached = getCached(key);
+    const std::string ageKey = std::string(jsonKey) + "_age_ms";
+    if (cached != nullptr) {
+      cJSON_AddNumberToObject(doc, jsonKey, cached->raw / divisor);
+      cJSON_AddNumberToObject(doc, ageKey.c_str(), now - cached->updated);
+    } else {
+      cJSON_AddNullToObject(doc, jsonKey);
+      cJSON_AddNullToObject(doc, ageKey.c_str());
+    }
+  };
+
+  addNumber("ActualInletFlow", "actual_inlet_flow_m3h");
+  addNumber("ActualExhaustFlow", "actual_exhaust_flow_m3h");
+  addNumber("SwitchPosition", "switch_position");
+  addNumber("InsideTemperature", "inside_temperature_c", 10.0);
+  addNumber("AirFlowRateMode0", "airflow_mode_0_m3h");
+  addNumber("AirFlowRateMode1", "airflow_mode_1_m3h");
+  addNumber("AirFlowRateMode2", "airflow_mode_2_m3h");
+  addNumber("AirFlowRateMode3", "airflow_mode_3_m3h");
+  addNumber("BypassTemperature", "bypass_temperature_c", 10.0);
+  addNumber("BypassHysteresis", "bypass_hysteresis_c", 10.0);
+
+  const CachedBrinkValue* filter = getCached("FilterNotification");
+  if (filter != nullptr) {
+    cJSON_AddBoolToObject(doc, "filter_dirty", filter->raw == 1);
+    cJSON_AddNumberToObject(doc, "filter_dirty_age_ms", now - filter->updated);
+  } else {
+    cJSON_AddNullToObject(doc, "filter_dirty");
+    cJSON_AddNullToObject(doc, "filter_dirty_age_ms");
+  }
+
+  const CachedBrinkValue* model = getCached("DipswitchValue");
+  if (model != nullptr) {
+    cJSON_AddStringToObject(doc, "device_model", deviceModelName(model->raw));
+    cJSON_AddNumberToObject(doc, "device_model_code", model->raw);
+    cJSON_AddNumberToObject(doc, "device_model_age_ms", now - model->updated);
+  } else {
+    cJSON_AddNullToObject(doc, "device_model");
+    cJSON_AddNullToObject(doc, "device_model_code");
+    cJSON_AddNullToObject(doc, "device_model_age_ms");
+  }
+
+  cJSON* unsupported = cJSON_AddArrayToObject(doc, "unsupported_selection");
+  cJSON_AddItemToArray(unsupported,
+                      cJSON_CreateString("AirFlowRateMode0.write"));
+  cJSON_AddItemToArray(unsupported,
+                      cJSON_CreateString("OperationBypassValve.read"));
+  cJSON_AddItemToArray(unsupported,
+                      cJSON_CreateString("FilterDaysBeforeWarning.read_write"));
+  cJSON_AddNumberToObject(doc, "slow_poll_interval_ms",
+                          slowAutomaticReadInterval);
+#endif
+
+  cJSON_AddNumberToObject(doc, "poll_interval_ms", automaticReadInterval);
+  char* printed = cJSON_PrintUnformatted(doc);
+  std::string payload = printed != nullptr ? printed : "{}";
+  if (printed != nullptr) cJSON_free(printed);
+  cJSON_Delete(doc);
+  return payload;
 }
 
 void Schedule::toggleForward(bool enable) { forward = enable; }
@@ -459,6 +802,21 @@ void Schedule::handleEventQueue() {
           if (activeCommand) activeCommand->sendAttempts = 1;
         } break;
         case CallbackType::lost: {
+#if defined(BRINK_READ_ONLY)
+          if (activeCommand &&
+              (activeCommand->queuedCommand.mode == Mode::read ||
+               activeCommand->queuedCommand.mode == Mode::write)) {
+            if (activeCommand->queuedCommand.mode == Mode::read)
+              allowedReadState = "bus-request-failed";
+            else
+              allowedWriteState = "bus-request-failed";
+            busRequestFailed++;
+            delete activeCommand;
+            activeCommand = nullptr;
+            logger.warn("Allowlisted transaction bus request failed; no retry");
+            break;
+          }
+#endif
           if (activeCommand && activeCommand->busAttempts < 3) {
             activeCommand->busAttempts++;
             activeCommand->queuedCommand.priority = PRIO_INTERNAL;
@@ -506,6 +864,25 @@ void Schedule::handleEventQueue() {
                                 ebus::to_string(event->data.slave) + "'";
 
           logger.warn(payload.c_str());
+          const bool belongsToActiveTransaction =
+              event->data.message.rfind("errorActive", 0) == 0 ||
+              event->data.message == "checkActiveBuffers";
+          if (!belongsToActiveTransaction) break;
+#if defined(BRINK_READ_ONLY)
+          if (activeCommand &&
+              (activeCommand->queuedCommand.mode == Mode::read ||
+               activeCommand->queuedCommand.mode == Mode::write)) {
+            if (activeCommand->queuedCommand.mode == Mode::read)
+              allowedReadState = "send-failed";
+            else
+              allowedWriteState = "send-failed";
+            sendingFailed++;
+            delete activeCommand;
+            activeCommand = nullptr;
+            logger.warn("Allowlisted transaction failed; no retry");
+            break;
+          }
+#endif
           // Do not retry fullscan commands on send error
           if (activeCommand &&
               activeCommand->queuedCommand.mode != Mode::fullscan &&
@@ -536,6 +913,15 @@ void Schedule::handleCommandQueue() {
   // Check if activeCommand is stuck
   if (activeCommand && activeCommand->setTime > 0) {
     if ((currentMillis - activeCommand->setTime) >= activeCommandTimeout) {
+#if defined(BRINK_READ_ONLY)
+      if (activeCommand->queuedCommand.mode == Mode::read) {
+        allowedReadState = "timed-out";
+        logger.warn("Allowlisted read timed out; no retry");
+      } else if (activeCommand->queuedCommand.mode == Mode::write) {
+        allowedWriteState = "timed-out";
+        logger.warn("Allowlisted write timed out; no retry");
+      }
+#endif
       delete activeCommand;
       activeCommand = nullptr;
     }
@@ -543,6 +929,10 @@ void Schedule::handleCommandQueue() {
 
   // Enqueue next schedule command if needed
   if (store.active()) enqueueScheduleCommand();
+
+#if defined(BRINK_READ_ONLY)
+  enqueueAutomaticRead(currentMillis);
+#endif
 
   // Enqueue startup scan commands if needed
   if (deviceManager.getScanOnStartup()) enqueueStartupScanCommands();
@@ -565,16 +955,161 @@ void Schedule::handleCommandQueue() {
 
     // Send command
     if (!nextCmd.command.empty()) {
+#if defined(BRINK_READ_ONLY)
+      if (nextCmd.mode == Mode::read) allowedReadState = "sending";
+      if (nextCmd.mode == Mode::write) allowedWriteState = "sending";
+#endif
       bool res = ebusHandler->sendActiveMessage(nextCmd.command);
       std::string msg = "Start " +
                         std::string(res ? "success: " : " failed: ") +
                         ebus::to_string(nextCmd.command);
       logger.debug(msg.c_str());
+#if defined(BRINK_READ_ONLY)
+      if (!res && nextCmd.mode == Mode::read) {
+        allowedReadState = "send-rejected";
+        delete activeCommand;
+        activeCommand = nullptr;
+      }
+      if (!res && nextCmd.mode == Mode::write) {
+        allowedWriteState = "send-rejected";
+        delete activeCommand;
+        activeCommand = nullptr;
+      }
+#endif
     }
   }
 }
 
+void Schedule::enqueueAutomaticRead(const uint32_t currentMillis) {
+#if defined(BRINK_READ_ONLY)
+  if (activeCommand != nullptr || !commandQueue.empty() ||
+      currentMillis <= firstCommandAfterStart)
+    return;
+
+#if defined(BRINK_SEMANTIC_API)
+  if (!priorityReadKey.empty()) {
+    if (currentMillis < priorityReadDue) return;
+    if (queueAllowedRead(priorityReadKey)) priorityReadKey.clear();
+    return;
+  }
+  if (bypassRefreshReadsRemaining > 0 && bypassRefreshDue > 0) {
+    if (currentMillis < bypassRefreshDue) return;
+    if (queueAllowedRead("BypassStatus")) {
+      --bypassRefreshReadsRemaining;
+      bypassRefreshDue = 0;
+    }
+    return;
+  }
+#endif
+#if defined(BRINK_SEMANTIC_API)
+  if (currentMillis - lastSlowAutomaticRead >= slowAutomaticReadInterval) {
+    const std::string& slowKey =
+        kSlowAutomaticBrinkReads[slowAutomaticReadIndex];
+    if (queueAllowedRead(slowKey)) {
+      lastSlowAutomaticRead = currentMillis;
+      slowAutomaticReadIndex =
+          (slowAutomaticReadIndex + 1) % kSlowAutomaticBrinkReads.size();
+    }
+    return;
+  }
+#endif
+  if (currentMillis - lastAutomaticRead < automaticReadInterval) return;
+  const std::string& key = kAutomaticBrinkReads[automaticReadIndex];
+  if (queueAllowedRead(key)) {
+    lastAutomaticRead = currentMillis;
+    automaticReadIndex =
+        (automaticReadIndex + 1) % kAutomaticBrinkReads.size();
+  }
+#else
+  (void)currentMillis;
+#endif
+}
+
+void Schedule::updateBrinkCache(const std::vector<uint8_t>& master,
+                                const std::vector<uint8_t>& slave) {
+#if defined(BRINK_READ_ONLY)
+  if (master.size() < 6 || slave.size() < 3 || slave[0] < 2 ||
+      master[1] != brink::kTargetSlave || master[2] != 0x40 ||
+      (master[3] != 0x22 && master[3] != 0x50))
+    return;
+
+  const uint16_t raw =
+      (static_cast<uint16_t>(slave[1]) << 8) | slave[2];
+  const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000ULL);
+  if (master[3] == 0x22) {
+    switch (master[5]) {
+      case 0x01:
+        fanModeCache = {true, raw, now};
+        break;
+      case 0x0e:
+        bypassStatusCache = {true, raw, now};
+#if defined(BRINK_SEMANTIC_API)
+        if ((raw == 1 || raw == 2) && bypassRefreshReadsRemaining > 0) {
+          bypassRefreshDue = now + 3 * 1000;
+        } else {
+          bypassRefreshReadsRemaining = 0;
+          bypassRefreshDue = 0;
+        }
+#endif
+        break;
+      case 0x08:
+        outsideTemperatureCache = {true, static_cast<int16_t>(raw), now};
+        break;
+      default:
+        break;
+    }
+  }
+#if defined(BRINK_SEMANTIC_API)
+  CachedBrinkValue cached;
+  cached.valid = true;
+  cached.updated = now;
+  cached.raw = static_cast<int16_t>(raw);
+  if (master[3] == 0x50 && slave[0] >= 10 && slave.size() >= 11) {
+    auto wordAt = [&slave](const size_t offset) {
+      return static_cast<int16_t>((static_cast<uint16_t>(slave[offset]) << 8) |
+                                  slave[offset + 1]);
+    };
+    cached.raw = wordAt(1);
+    cached.hasRange = true;
+    cached.minimum = wordAt(3);
+    cached.maximum = wordAt(5);
+    cached.step = wordAt(7);
+    cached.defaultValue = wordAt(9);
+  }
+  selectedBrinkCache[allowedReadKey] = cached;
+#endif
+#else
+  (void)master;
+  (void)slave;
+#endif
+}
+
 void Schedule::enqueueCommand(const QueuedCommand& cmd) {
+#if defined(BRINK_PASSIVE_ONLY)
+  (void)cmd;
+  logger.warn("Blocked active eBUS command in passive-only build");
+  return;
+#endif
+
+#if defined(BRINK_READ_ONLY)
+  const bool allowedRead =
+      cmd.mode == Mode::read && isAllowedBrinkRead(cmd.command);
+#if defined(BRINK_DIAGNOSTIC_WRITES) || defined(BRINK_SEMANTIC_API)
+  const bool allowedWrite =
+#if defined(BRINK_SEMANTIC_API)
+      cmd.mode == Mode::write && brink::isSemanticWriteCommand(cmd.command);
+#else
+      cmd.mode == Mode::write && brink::isDiagnosticWriteCommand(cmd.command);
+#endif
+#else
+  const bool allowedWrite = false;
+#endif
+  if (!allowedRead && !allowedWrite) {
+    logger.warn("Blocked non-allowlisted eBUS command in read-only build");
+    return;
+  }
+#endif
+
   portENTER_CRITICAL(&commandMux);
 
   // Ensure only one schedule command is allowed
@@ -672,10 +1207,36 @@ void Schedule::processActive(const Mode& mode,
     case Mode::send:
       mqtt.publishData("send", master, slave);
       break;
-    case Mode::read:  // not used yet
+    case Mode::read:
+#if defined(BRINK_READ_ONLY)
+      allowedReadState = "complete";
+      allowedReadMaster = master;
+      allowedReadSlave = slave;
+      updateBrinkCache(master, slave);
+#endif
       mqtt.publishData("read", master, slave);
       break;
     case Mode::write:
+#if defined(BRINK_DIAGNOSTIC_WRITES) || defined(BRINK_SEMANTIC_API)
+      allowedWriteState = "complete";
+      allowedWriteMaster = master;
+      allowedWriteSlave = slave;
+#if defined(BRINK_SEMANTIC_API)
+      if (allowedWriteKey == "OperationBypassValve") {
+        // Read-only refreshes only: at most twelve status reads over roughly
+        // 35 seconds. A terminal Open/Closed result stops the sequence early.
+        bypassRefreshReadsRemaining = 12;
+        bypassRefreshDue =
+            (uint32_t)(esp_timer_get_time() / 1000ULL) + 2 * 1000;
+      } else {
+        priorityReadKey = allowedWriteKey == "FanModeAlternative"
+                              ? "FanMode"
+                              : allowedWriteKey;
+        priorityReadDue =
+            (uint32_t)(esp_timer_get_time() / 1000ULL) + 2 * 1000;
+      }
+#endif
+#endif
       mqtt.publishData("write", master, slave);
       break;
     default:
@@ -701,7 +1262,8 @@ void Schedule::processPassive(const std::vector<uint8_t>& master,
   store.updateData(nullptr, master, slave);
 
   // send Sign of Life in response to an Inquiry of Existence
-  if (ebus::contains(master, VEC_07fe00, 2))
+  if (brink::kActiveBusCommandsEnabled &&
+      ebus::contains(master, VEC_07fe00, 2))
     enqueueCommand({Mode::internal, PRIO_INTERNAL, VEC_fe07ff00, nullptr});
 }
 

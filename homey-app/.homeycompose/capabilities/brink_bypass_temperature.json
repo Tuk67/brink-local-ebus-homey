@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Bypass temperature", "nl": "Bypasstemperatuur" },
+  "getable": true, "setable": true, "uiComponent": "slider", "units": { "en": "°C", "nl": "°C" }, "min": 15, "max": 35, "step": 0.5, "decimals": 1
+}

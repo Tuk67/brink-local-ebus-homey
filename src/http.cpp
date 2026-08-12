@@ -1,6 +1,7 @@
 #include "http.hpp"
 
 #include <cJSON.h>
+#include <cmath>
 #include <cstdlib>
 #include <cstdio>
 #include <esp_timer.h>
@@ -11,6 +12,9 @@
 #include <vector>
 #include "Adc.hpp"
 
+#include "BrinkSafety.hpp"
+#include "BrinkAuth.hpp"
+#include "BrinkTarget.hpp"
 #include "ConfigManager.hpp"
 #include "Cron.hpp"
 #include "DeviceManager.hpp"
@@ -105,6 +109,7 @@ esp_err_t handleAdcPage(httpd_req_t* req) {
 }
 
 esp_err_t handleAdcRaw(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   if (!adc.isRunning() && !adc.begin()) {
     HttpUtils::sendResponse(req, "500 Internal Server Error",
                             "application/json;charset=utf-8",
@@ -159,6 +164,7 @@ esp_err_t handleAdcRaw(httpd_req_t* req) {
 }
 
 esp_err_t handleAdcEnable(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   const bool started = adc.begin();
   if (started)
     HttpUtils::sendResponse(req, "200 OK", "text/plain", "ADC enabled");
@@ -169,6 +175,7 @@ esp_err_t handleAdcEnable(httpd_req_t* req) {
 }
 
 esp_err_t handleAdcDisable(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   adc.stop();
   HttpUtils::sendResponse(req, "200 OK", "text/plain", "ADC disabled");
   return ESP_OK;
@@ -218,6 +225,7 @@ esp_err_t handleCommonJs(httpd_req_t* req) {
 }
 
 esp_err_t handleRestart(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   HttpUtils::sendResponse(req, "200 OK", "text/html", "Restarting...");
   vTaskDelay(pdMS_TO_TICKS(500));
   restart();
@@ -225,6 +233,7 @@ esp_err_t handleRestart(httpd_req_t* req) {
 }
 
 esp_err_t handleWifiScan(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   // Start WiFi scan
   wifi_scan_config_t scanConfig = {
     .ssid = nullptr,
@@ -329,6 +338,7 @@ esp_err_t handleCommands(httpd_req_t* req) {
 }
 
 esp_err_t handleCommandsEvaluate(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
   if (!cJSON_IsArray(doc)) {
     HttpUtils::sendResponse(req, "403 Forbidden", "text/html", "Json invalid");
@@ -349,6 +359,7 @@ esp_err_t handleCommandsEvaluate(httpd_req_t* req) {
 }
 
 esp_err_t handleCommandsInsert(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
   if (!cJSON_IsArray(doc)) {
     HttpUtils::sendResponse(req, "403 Forbidden", "text/html", "Json invalid");
@@ -372,6 +383,7 @@ esp_err_t handleCommandsInsert(httpd_req_t* req) {
 }
 
 esp_err_t handleCommandsRemove(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
   if (!cJSON_IsObject(doc)) {
     HttpUtils::sendResponse(req, "403 Forbidden", "text/html", "Json invalid");
@@ -403,6 +415,7 @@ esp_err_t handleCommandsRemove(httpd_req_t* req) {
 }
 
 esp_err_t handleCommandsLoad(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   int64_t bytes = store.loadCommands();
   if (bytes > 0)
     HttpUtils::sendResponse(req, "200 OK", "text/html",
@@ -417,6 +430,7 @@ esp_err_t handleCommandsLoad(httpd_req_t* req) {
 }
 
 esp_err_t handleCommandsSave(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   int64_t bytes = store.saveCommands();
   if (bytes > 0)
     HttpUtils::sendResponse(req, "200 OK", "text/html",
@@ -429,6 +443,7 @@ esp_err_t handleCommandsSave(httpd_req_t* req) {
 }
 
 esp_err_t handleCommandsWipe(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   int64_t bytes = store.wipeCommands();
   if (bytes > 0)
     HttpUtils::sendResponse(req, "200 OK", "text/html",
@@ -554,6 +569,221 @@ esp_err_t handleValuesWrite(httpd_req_t* req) {
   return ESP_OK;
 }
 
+esp_err_t handleActiveBusCommandBlocked(httpd_req_t* req) {
+  HttpUtils::sendResponse(
+      req, "403 Forbidden", "application/json;charset=utf-8",
+      "{\"status\":\"blocked\",\"reason\":\"firmware safety policy\"}");
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkAllowedRead(httpd_req_t* req) {
+  cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
+  cJSON* keyNode =
+      cJSON_IsObject(doc) ? cJSON_GetObjectItemCaseSensitive(doc, "key")
+                          : nullptr;
+  const std::string key =
+      cJSON_IsString(keyNode) && keyNode->valuestring != nullptr
+          ? keyNode->valuestring
+          : "";
+  const bool queued = schedule.handleAllowedRead(key);
+  if (doc != nullptr) cJSON_Delete(doc);
+
+  if (!queued) {
+    HttpUtils::sendResponse(
+        req, "403 Forbidden", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"not allowlisted or busy\"}");
+    return ESP_OK;
+  }
+  HttpUtils::sendResponse(req, "202 Accepted",
+                          "application/json;charset=utf-8",
+                          "{\"status\":\"queued\"}");
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkAllowedReadResult(httpd_req_t* req) {
+  HttpUtils::sendResponse(req, "200 OK", "application/json;charset=utf-8",
+                          schedule.getAllowedReadResultJson());
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkAllowedWrite(httpd_req_t* req) {
+  cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
+  cJSON* keyNode =
+      cJSON_IsObject(doc) ? cJSON_GetObjectItemCaseSensitive(doc, "key")
+                          : nullptr;
+  cJSON* valueNode =
+      cJSON_IsObject(doc) ? cJSON_GetObjectItemCaseSensitive(doc, "raw_value")
+                          : nullptr;
+  const std::string key =
+      cJSON_IsString(keyNode) && keyNode->valuestring != nullptr
+          ? keyNode->valuestring
+          : "";
+  const bool integerValue =
+      cJSON_IsNumber(valueNode) && valueNode->valuedouble == valueNode->valueint;
+  const bool queued = integerValue &&
+                      schedule.handleAllowedWrite(key, valueNode->valueint);
+  if (doc != nullptr) cJSON_Delete(doc);
+  if (!queued) {
+    HttpUtils::sendResponse(
+        req, "403 Forbidden", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"not allowlisted, invalid value or busy\"}");
+    return ESP_OK;
+  }
+  HttpUtils::sendResponse(req, "202 Accepted",
+                          "application/json;charset=utf-8",
+                          "{\"status\":\"queued\"}");
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkAllowedWriteResult(httpd_req_t* req) {
+  HttpUtils::sendResponse(req, "200 OK", "application/json;charset=utf-8",
+                          schedule.getAllowedWriteResultJson());
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkStatus(httpd_req_t* req) {
+  HttpUtils::sendResponse(req, "200 OK", "application/json;charset=utf-8",
+                          schedule.getBrinkStatusJson());
+  return ESP_OK;
+}
+
+#if defined(BRINK_SEMANTIC_API)
+esp_err_t sendSemanticWrite(httpd_req_t* req, const std::string& key,
+                            const int32_t rawValue) {
+  if (!schedule.handleAllowedWrite(key, rawValue)) {
+    HttpUtils::sendResponse(
+        req, "409 Conflict", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"invalid value or transaction busy\"}");
+    return ESP_OK;
+  }
+  HttpUtils::sendResponse(req, "202 Accepted",
+                          "application/json;charset=utf-8",
+                          "{\"status\":\"queued\"}");
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkSemanticMode(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
+  cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
+  cJSON* mode = cJSON_IsObject(doc)
+                    ? cJSON_GetObjectItemCaseSensitive(doc, "mode")
+                    : nullptr;
+  int32_t raw = -1;
+  if (cJSON_IsString(mode) && mode->valuestring != nullptr) {
+    const std::string value = mode->valuestring;
+    if (value == "holiday") raw = 0;
+    if (value == "reduced") raw = 1;
+    if (value == "normal") raw = 2;
+    if (value == "high") raw = 3;
+  }
+  if (doc != nullptr) cJSON_Delete(doc);
+  if (raw < 0) {
+    HttpUtils::sendResponse(
+        req, "400 Bad Request", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"mode must be holiday, reduced, normal or high\"}");
+    return ESP_OK;
+  }
+  return sendSemanticWrite(req, "FanModeAlternative", raw);
+}
+
+esp_err_t handleBrinkSemanticProfile(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
+  cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
+  cJSON* profile = cJSON_IsObject(doc)
+                       ? cJSON_GetObjectItemCaseSensitive(doc, "profile")
+                       : nullptr;
+  cJSON* flow = cJSON_IsObject(doc)
+                    ? cJSON_GetObjectItemCaseSensitive(doc, "flow_m3h")
+                    : nullptr;
+  const bool integers = cJSON_IsNumber(profile) && cJSON_IsNumber(flow) &&
+                        profile->valuedouble == profile->valueint &&
+                        flow->valuedouble == flow->valueint;
+  const int32_t profileNumber = integers ? profile->valueint : -1;
+  const int32_t flowValue = integers ? flow->valueint : -1;
+  if (doc != nullptr) cJSON_Delete(doc);
+  if (profileNumber < 1 || profileNumber > 3) {
+    HttpUtils::sendResponse(
+        req, "400 Bad Request", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"profile must be 1, 2 or 3; profile 0 is fixed\"}");
+    return ESP_OK;
+  }
+  return sendSemanticWrite(
+      req, "AirFlowRateMode" + std::to_string(profileNumber), flowValue);
+}
+
+esp_err_t handleBrinkSemanticBypass(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
+  cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
+  cJSON* mode = cJSON_IsObject(doc)
+                    ? cJSON_GetObjectItemCaseSensitive(doc, "mode")
+                    : nullptr;
+  int32_t raw = -1;
+  if (cJSON_IsString(mode) && mode->valuestring != nullptr) {
+    const std::string value = mode->valuestring;
+    if (value == "auto") raw = 0;
+    if (value == "closed") raw = 1;
+    if (value == "open") raw = 2;
+  }
+  if (doc != nullptr) cJSON_Delete(doc);
+  if (raw < 0) {
+    HttpUtils::sendResponse(
+        req, "400 Bad Request", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"mode must be auto, closed or open\"}");
+    return ESP_OK;
+  }
+  return sendSemanticWrite(req, "OperationBypassValve", raw);
+}
+
+esp_err_t handleBrinkSemanticScaledSetting(httpd_req_t* req,
+                                            const char* jsonKey,
+                                            const char* writeKey) {
+  if (!requireMutationAuth(req)) return ESP_OK;
+  cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
+  cJSON* value = cJSON_IsObject(doc)
+                     ? cJSON_GetObjectItemCaseSensitive(doc, jsonKey)
+                     : nullptr;
+  const double scaled = cJSON_IsNumber(value) ? value->valuedouble * 10.0 : -1;
+  const int32_t raw = static_cast<int32_t>(std::lround(scaled));
+  const bool exactHalfDegree = cJSON_IsNumber(value) &&
+                               std::fabs(scaled - raw) < 0.0001 && raw % 5 == 0;
+  if (doc != nullptr) cJSON_Delete(doc);
+  if (!exactHalfDegree) {
+    HttpUtils::sendResponse(
+        req, "400 Bad Request", "application/json;charset=utf-8",
+        "{\"status\":\"rejected\",\"reason\":\"value must use 0.5 degree steps\"}");
+    return ESP_OK;
+  }
+  return sendSemanticWrite(req, writeKey, raw);
+}
+
+esp_err_t handleBrinkSemanticBypassTemperature(httpd_req_t* req) {
+  return handleBrinkSemanticScaledSetting(req, "temperature_c",
+                                          "BypassTemperature");
+}
+
+esp_err_t handleBrinkSemanticBypassHysteresis(httpd_req_t* req) {
+  return handleBrinkSemanticScaledSetting(req, "hysteresis_c",
+                                          "BypassHysteresis");
+}
+
+esp_err_t handleBrinkSemanticCapabilities(httpd_req_t* req) {
+  const std::string payload =
+      std::string("{\"schema_version\":1,\"target_slave\":\"") +
+      brink::kTargetSlaveHex + "\",\"target_family\":\"" +
+      brink::kTargetFamily +
+      "\",\"authentication\":{\"type\":\"bearer\",\"pairing\":\"client_generated_tofu\",\"pairing_window_ms\":300000},\"actions\":{\"set_mode\":[\"holiday\",\"reduced\",\"normal\",\"high\"],\"set_profile_flow\":{\"profiles\":[1,2,3],\"minimum_m3h\":50,\"maximum_m3h\":400,\"step_m3h\":5},\"set_bypass\":[\"auto\",\"closed\",\"open\"],\"set_bypass_temperature\":{\"minimum_c\":15,\"maximum_c\":35,\"step_c\":0.5},\"set_bypass_hysteresis\":{\"minimum_c\":0,\"maximum_c\":5,\"step_c\":0.5}},\"unsupported_selection\":[\"AirFlowRateMode0.write\",\"OperationBypassValve.read\",\"FilterDaysBeforeWarning.read_write\"]}";
+  HttpUtils::sendResponse(
+      req, "200 OK", "application/json;charset=utf-8", payload);
+  return ESP_OK;
+}
+
+esp_err_t handleBrinkSemanticCommand(httpd_req_t* req) {
+  HttpUtils::sendResponse(req, "200 OK", "application/json;charset=utf-8",
+                          schedule.getBrinkSemanticCommandJson());
+  return ESP_OK;
+}
+#endif
+
 esp_err_t handleValuesRead(httpd_req_t* req) {
   cJSON* doc = cJSON_Parse(HttpUtils::readBody(req).c_str());
   if (!cJSON_IsObject(doc)) {
@@ -645,6 +875,7 @@ esp_err_t handleStatisticsTiming(httpd_req_t* req) {
 }
 
 esp_err_t handleStatisticsReset(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   deviceManager.resetAddresses();
   schedule.resetCounter();
   schedule.resetTiming();
@@ -756,19 +987,67 @@ void SetupHttpHandlers() {
 
   RegisterUri("/cron", HTTP_GET, handleCronPage);
   RegisterUri("/api/v1/cron", HTTP_GET, handleCron);
+#if defined(BRINK_PASSIVE_ONLY) || defined(BRINK_READ_ONLY)
+  RegisterUri("/api/v1/cron", HTTP_POST, handleActiveBusCommandBlocked);
+  RegisterUri("/api/v1/cron/evaluate", HTTP_POST,
+              handleActiveBusCommandBlocked);
+#else
   RegisterUri("/api/v1/cron", HTTP_POST, handleCronSave);
   RegisterUri("/api/v1/cron/evaluate", HTTP_POST, handleCronEvaluate);
+#endif
 
   RegisterUri("/values", HTTP_GET, handleValuesPage);
   RegisterUri("/api/v1/values", HTTP_GET, handleValues);
+#if defined(BRINK_PASSIVE_ONLY) || defined(BRINK_READ_ONLY)
+  RegisterUri("/api/v1/values/write", HTTP_POST,
+              handleActiveBusCommandBlocked);
+  RegisterUri("/api/v1/values/read", HTTP_POST,
+              handleActiveBusCommandBlocked);
+#else
   RegisterUri("/api/v1/values/write", HTTP_POST, handleValuesWrite);
   RegisterUri("/api/v1/values/read", HTTP_POST, handleValuesRead);
+#endif
+
+#if defined(BRINK_READ_ONLY)
+#if !defined(BRINK_SEMANTIC_API)
+  RegisterUri("/api/v1/brink/read", HTTP_POST, handleBrinkAllowedRead);
+  RegisterUri("/api/v1/brink/read", HTTP_GET, handleBrinkAllowedReadResult);
+#endif
+  RegisterUri("/api/v1/brink/status", HTTP_GET, handleBrinkStatus);
+#if defined(BRINK_DIAGNOSTIC_WRITES)
+  RegisterUri("/api/v1/brink/write", HTTP_POST, handleBrinkAllowedWrite);
+  RegisterUri("/api/v1/brink/write", HTTP_GET,
+              handleBrinkAllowedWriteResult);
+#endif
+#if defined(BRINK_SEMANTIC_API)
+  RegisterUri("/api/v1/brink/capabilities", HTTP_GET,
+              handleBrinkSemanticCapabilities);
+  RegisterUri("/api/v1/brink/command", HTTP_GET,
+              handleBrinkSemanticCommand);
+  RegisterUri("/api/v1/brink/mode", HTTP_POST, handleBrinkSemanticMode);
+  RegisterUri("/api/v1/brink/profile", HTTP_POST, handleBrinkSemanticProfile);
+  RegisterUri("/api/v1/brink/bypass", HTTP_POST, handleBrinkSemanticBypass);
+  RegisterUri("/api/v1/brink/bypass/temperature", HTTP_POST,
+              handleBrinkSemanticBypassTemperature);
+  RegisterUri("/api/v1/brink/bypass/hysteresis", HTTP_POST,
+              handleBrinkSemanticBypassHysteresis);
+#endif
+#endif
 
   RegisterUri("/devices", HTTP_GET, handleDevicesPage);
   RegisterUri("/api/v1/devices", HTTP_GET, handleDevices);
+#if defined(BRINK_PASSIVE_ONLY) || defined(BRINK_READ_ONLY)
+  RegisterUri("/api/v1/devices/scan", HTTP_POST,
+              handleActiveBusCommandBlocked);
+  RegisterUri("/api/v1/devices/scan/full", HTTP_POST,
+              handleActiveBusCommandBlocked);
+  RegisterUri("/api/v1/devices/scan/vendor", HTTP_POST,
+              handleActiveBusCommandBlocked);
+#else
   RegisterUri("/api/v1/devices/scan", HTTP_POST, handleDevicesScan);
   RegisterUri("/api/v1/devices/scan/full", HTTP_POST, handleDevicesScanFull);
   RegisterUri("/api/v1/devices/scan/vendor", HTTP_POST, handleDevicesScanVendor);
+#endif
 
   RegisterUri("/statistics", HTTP_GET, handleStatisticsPage);
   RegisterUri("/api/v1/statistics/counter", HTTP_GET, handleStatisticsCounter);

@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Profile 0 flow", "nl": "Debiet stand 0" },
+  "getable": true, "setable": false, "uiComponent": null, "units": { "en": "m³/h", "nl": "m³/h" }, "min": 0, "max": 400, "step": 5, "decimals": 0
+}

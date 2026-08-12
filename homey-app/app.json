@@ -1,0 +1,878 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.local.brink400",
+  "version": "0.3.2",
+  "compatibility": ">=12.0.1",
+  "runtime": "nodejs",
+  "platforms": [
+    "local"
+  ],
+  "sdk": 3,
+  "brandColor": "#315C48",
+  "name": {
+    "en": "Brink Excellent Local",
+    "nl": "Brink Excellent Lokaal"
+  },
+  "description": {
+    "en": "Local control and monitoring for secured Brink Excellent eBUS adapters.",
+    "nl": "Lokale bediening en meting via beveiligde Brink Excellent-eBUS-adapters."
+  },
+  "category": "climate",
+  "tags": {
+    "en": [
+      "Brink",
+      "ventilation",
+      "eBUS"
+    ],
+    "nl": [
+      "Brink",
+      "ventilatie",
+      "eBUS"
+    ]
+  },
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Local"
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "bypass_changed",
+        "title": {
+          "en": "The bypass status changed",
+          "nl": "De bypassstatus is veranderd"
+        },
+        "tokens": [
+          {
+            "name": "status",
+            "type": "string",
+            "title": {
+              "en": "Status",
+              "nl": "Status"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          }
+        ]
+      },
+      {
+        "id": "fan_mode_changed",
+        "title": {
+          "en": "The fan mode changed",
+          "nl": "De ventilatiestand is veranderd"
+        },
+        "tokens": [
+          {
+            "name": "mode",
+            "type": "string",
+            "title": {
+              "en": "Mode",
+              "nl": "Stand"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          }
+        ]
+      },
+      {
+        "id": "outside_temperature_changed",
+        "title": {
+          "en": "The outside temperature changed",
+          "nl": "De buitentemperatuur is veranderd"
+        },
+        "tokens": [
+          {
+            "name": "temperature",
+            "type": "number",
+            "title": {
+              "en": "Temperature",
+              "nl": "Temperatuur"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "bypass_is_open",
+        "title": {
+          "en": "!{{The bypass is open|The bypass is not open}}",
+          "nl": "!{{De bypass is open|De bypass is niet open}}"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          }
+        ]
+      },
+      {
+        "id": "fan_mode_is",
+        "title": {
+          "en": "!{{The fan mode is...|The fan mode is not...}}",
+          "nl": "!{{De ventilatiestand is...|De ventilatiestand is niet...}}"
+        },
+        "titleFormatted": {
+          "en": "!{{The fan mode is|The fan mode is not}} [[mode]]",
+          "nl": "!{{De ventilatiestand is|De ventilatiestand is niet}} [[mode]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Stand"
+            },
+            "values": [
+              {
+                "id": "holiday",
+                "title": {
+                  "en": "Holiday",
+                  "nl": "Vakantie"
+                }
+              },
+              {
+                "id": "reduced",
+                "title": {
+                  "en": "Reduced",
+                  "nl": "Stand 1"
+                }
+              },
+              {
+                "id": "normal",
+                "title": {
+                  "en": "Normal",
+                  "nl": "Stand 2"
+                }
+              },
+              {
+                "id": "high",
+                "title": {
+                  "en": "High",
+                  "nl": "Stand 3"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "inside_temperature_above",
+        "title": {
+          "en": "!{{Inside temperature is above...|Inside temperature is not above...}}",
+          "nl": "!{{Binnentemperatuur is hoger dan...|Binnentemperatuur is niet hoger dan...}}"
+        },
+        "titleFormatted": {
+          "en": "!{{Inside temperature is above|Inside temperature is not above}} [[temperature]] °C",
+          "nl": "!{{Binnentemperatuur is hoger dan|Binnentemperatuur is niet hoger dan}} [[temperature]] °C"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "title": {
+              "en": "Temperature",
+              "nl": "Temperatuur"
+            },
+            "min": -10,
+            "max": 50,
+            "step": 0.5
+          }
+        ]
+      },
+      {
+        "id": "outside_temperature_above",
+        "title": {
+          "en": "!{{Outside temperature is above...|Outside temperature is not above...}}",
+          "nl": "!{{Buitentemperatuur is hoger dan...|Buitentemperatuur is niet hoger dan...}}"
+        },
+        "titleFormatted": {
+          "en": "!{{Outside temperature is above|Outside temperature is not above}} [[temperature]] °C",
+          "nl": "!{{Buitentemperatuur is hoger dan|Buitentemperatuur is niet hoger dan}} [[temperature]] °C"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "title": {
+              "en": "Temperature",
+              "nl": "Temperatuur"
+            },
+            "min": -30,
+            "max": 50,
+            "step": 0.5
+          }
+        ]
+      },
+      {
+        "id": "outside_cooler_than_inside",
+        "title": {
+          "en": "!{{Outside is cooler than inside|Outside is not cooler than inside}}",
+          "nl": "!{{Buiten is koeler dan binnen|Buiten is niet koeler dan binnen}}"
+        },
+        "titleFormatted": {
+          "en": "!{{Outside is at least|Outside is not at least}} [[difference]] °C cooler than inside",
+          "nl": "!{{Buiten is minstens|Buiten is niet minstens}} [[difference]] °C koeler dan binnen"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "difference",
+            "type": "number",
+            "title": {
+              "en": "Difference",
+              "nl": "Verschil"
+            },
+            "min": 0,
+            "max": 20,
+            "step": 0.5
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_fan_mode",
+        "title": {
+          "en": "Set fan mode",
+          "nl": "Zet ventilatiestand"
+        },
+        "titleFormatted": {
+          "en": "Set fan mode to [[mode]]",
+          "nl": "Zet ventilatiestand op [[mode]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Stand"
+            },
+            "values": [
+              {
+                "id": "holiday",
+                "title": {
+                  "en": "Holiday",
+                  "nl": "Vakantie"
+                }
+              },
+              {
+                "id": "reduced",
+                "title": {
+                  "en": "Reduced",
+                  "nl": "Stand 1"
+                }
+              },
+              {
+                "id": "normal",
+                "title": {
+                  "en": "Normal",
+                  "nl": "Stand 2"
+                }
+              },
+              {
+                "id": "high",
+                "title": {
+                  "en": "High",
+                  "nl": "Stand 3"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "set_profile_flow",
+        "title": {
+          "en": "Set profile flow",
+          "nl": "Zet debiet van stand"
+        },
+        "titleFormatted": {
+          "en": "Set profile [[profile]] to [[flow]] m³/h",
+          "nl": "Zet stand [[profile]] op [[flow]] m³/h"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "profile",
+            "type": "dropdown",
+            "title": {
+              "en": "Profile",
+              "nl": "Stand"
+            },
+            "values": [
+              {
+                "id": "1",
+                "title": {
+                  "en": "1",
+                  "nl": "1"
+                }
+              },
+              {
+                "id": "2",
+                "title": {
+                  "en": "2",
+                  "nl": "2"
+                }
+              },
+              {
+                "id": "3",
+                "title": {
+                  "en": "3",
+                  "nl": "3"
+                }
+              }
+            ]
+          },
+          {
+            "name": "flow",
+            "type": "number",
+            "title": {
+              "en": "Flow",
+              "nl": "Debiet"
+            },
+            "min": 50,
+            "max": 400,
+            "step": 5
+          }
+        ]
+      },
+      {
+        "id": "set_bypass_mode",
+        "title": {
+          "en": "Set bypass mode",
+          "nl": "Zet bypassmodus"
+        },
+        "titleFormatted": {
+          "en": "Set bypass to [[mode]]",
+          "nl": "Zet bypass op [[mode]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Modus"
+            },
+            "values": [
+              {
+                "id": "auto",
+                "title": {
+                  "en": "Automatic",
+                  "nl": "Automatisch"
+                }
+              },
+              {
+                "id": "closed",
+                "title": {
+                  "en": "Closed",
+                  "nl": "Dicht"
+                }
+              },
+              {
+                "id": "open",
+                "title": {
+                  "en": "Open",
+                  "nl": "Open"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "set_bypass_temperature",
+        "title": {
+          "en": "Set bypass temperature",
+          "nl": "Zet bypasstemperatuur"
+        },
+        "titleFormatted": {
+          "en": "Set bypass temperature to [[temperature]] °C",
+          "nl": "Zet bypasstemperatuur op [[temperature]] °C"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "title": {
+              "en": "Temperature",
+              "nl": "Temperatuur"
+            },
+            "min": 15,
+            "max": 35,
+            "step": 0.5
+          }
+        ]
+      },
+      {
+        "id": "set_bypass_hysteresis",
+        "title": {
+          "en": "Set bypass hysteresis",
+          "nl": "Zet bypasshysterese"
+        },
+        "titleFormatted": {
+          "en": "Set bypass hysteresis to [[hysteresis]] °C",
+          "nl": "Zet bypasshysterese op [[hysteresis]] °C"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=brink400"
+          },
+          {
+            "name": "hysteresis",
+            "type": "number",
+            "title": {
+              "en": "Hysteresis",
+              "nl": "Hysterese"
+            },
+            "min": 0,
+            "max": 5,
+            "step": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "Brink Excellent Local",
+        "nl": "Brink Excellent Lokaal"
+      },
+      "class": "fan",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "capabilities": [
+        "brink_fan_mode",
+        "measure_temperature.inside",
+        "measure_temperature.outside",
+        "brink_bypass_status",
+        "brink_bypass_open",
+        "alarm_filter",
+        "brink_actual_inlet_flow",
+        "brink_actual_exhaust_flow",
+        "brink_device_model",
+        "brink_switch_position",
+        "brink_profile_0",
+        "brink_profile_1",
+        "brink_profile_2",
+        "brink_profile_3",
+        "brink_bypass_temperature",
+        "brink_bypass_hysteresis"
+      ],
+      "capabilitiesOptions": {
+        "measure_temperature.inside": {
+          "title": {
+            "en": "Inside temperature",
+            "nl": "Binnentemperatuur"
+          }
+        },
+        "measure_temperature.outside": {
+          "title": {
+            "en": "Outside temperature",
+            "nl": "Buitentemperatuur"
+          }
+        },
+        "alarm_filter": {
+          "title": {
+            "en": "Filter notification",
+            "nl": "Filtermelding"
+          }
+        }
+      },
+      "images": {
+        "small": "/drivers/brink400/assets/images/small.png",
+        "large": "/drivers/brink400/assets/images/large.png"
+      },
+      "icon": "/drivers/brink400/assets/icon.svg",
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "options": {
+            "singular": false
+          },
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "id": "brink400",
+      "settings": [
+        {
+          "id": "poll_interval_seconds",
+          "type": "number",
+          "label": {
+            "en": "Homey cache refresh interval",
+            "nl": "Homey-cacheverversing"
+          },
+          "value": 15,
+          "min": 10,
+          "max": 300,
+          "step": 5,
+          "units": {
+            "en": "s",
+            "nl": "s"
+          }
+        }
+      ]
+    }
+  ],
+  "capabilities": {
+    "alarm_filter": {
+      "type": "boolean",
+      "title": {
+        "en": "Filter notification",
+        "nl": "Filtermelding"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "titleTrue": {
+        "en": "Replace filter",
+        "nl": "Filter vervangen"
+      },
+      "titleFalse": {
+        "en": "Filter clean",
+        "nl": "Filter schoon"
+      }
+    },
+    "brink_actual_exhaust_flow": {
+      "type": "number",
+      "title": {
+        "en": "Actual exhaust flow",
+        "nl": "Actueel afvoerdebiet"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "decimals": 0
+    },
+    "brink_actual_inlet_flow": {
+      "type": "number",
+      "title": {
+        "en": "Actual inlet flow",
+        "nl": "Actueel toevoerdebiet"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "decimals": 0
+    },
+    "brink_bypass_hysteresis": {
+      "type": "number",
+      "title": {
+        "en": "Bypass hysteresis",
+        "nl": "Bypasshysterese"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "slider",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "min": 0,
+      "max": 5,
+      "step": 0.5,
+      "decimals": 1
+    },
+    "brink_bypass_open": {
+      "type": "boolean",
+      "title": {
+        "en": "Bypass open",
+        "nl": "Bypass open"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "titleTrue": {
+        "en": "Open",
+        "nl": "Open"
+      },
+      "titleFalse": {
+        "en": "Not open",
+        "nl": "Niet open"
+      }
+    },
+    "brink_bypass_status": {
+      "type": "enum",
+      "title": {
+        "en": "Bypass status",
+        "nl": "Bypassstatus"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "values": [
+        {
+          "id": "opening",
+          "title": {
+            "en": "Opening",
+            "nl": "Opent"
+          }
+        },
+        {
+          "id": "closing",
+          "title": {
+            "en": "Closing",
+            "nl": "Sluit"
+          }
+        },
+        {
+          "id": "open",
+          "title": {
+            "en": "Open",
+            "nl": "Open"
+          }
+        },
+        {
+          "id": "closed",
+          "title": {
+            "en": "Closed",
+            "nl": "Dicht"
+          }
+        },
+        {
+          "id": "unknown",
+          "title": {
+            "en": "Unknown",
+            "nl": "Onbekend"
+          }
+        }
+      ]
+    },
+    "brink_bypass_temperature": {
+      "type": "number",
+      "title": {
+        "en": "Bypass temperature",
+        "nl": "Bypasstemperatuur"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "slider",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "min": 15,
+      "max": 35,
+      "step": 0.5,
+      "decimals": 1
+    },
+    "brink_device_model": {
+      "type": "string",
+      "title": {
+        "en": "Device model",
+        "nl": "Toestelmodel"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "brink_fan_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Fan mode",
+        "nl": "Ventilatiestand"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "values": [
+        {
+          "id": "holiday",
+          "title": {
+            "en": "Holiday",
+            "nl": "Vakantie"
+          }
+        },
+        {
+          "id": "reduced",
+          "title": {
+            "en": "Reduced",
+            "nl": "Stand 1"
+          }
+        },
+        {
+          "id": "normal",
+          "title": {
+            "en": "Normal",
+            "nl": "Stand 2"
+          }
+        },
+        {
+          "id": "high",
+          "title": {
+            "en": "High",
+            "nl": "Stand 3"
+          }
+        }
+      ]
+    },
+    "brink_profile_0": {
+      "type": "number",
+      "title": {
+        "en": "Profile 0 flow",
+        "nl": "Debiet stand 0"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "min": 0,
+      "max": 400,
+      "step": 5,
+      "decimals": 0
+    },
+    "brink_profile_1": {
+      "type": "number",
+      "title": {
+        "en": "Profile 1 flow",
+        "nl": "Debiet stand 1"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "slider",
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "min": 50,
+      "max": 400,
+      "step": 5,
+      "decimals": 0
+    },
+    "brink_profile_2": {
+      "type": "number",
+      "title": {
+        "en": "Profile 2 flow",
+        "nl": "Debiet stand 2"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "slider",
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "min": 50,
+      "max": 400,
+      "step": 5,
+      "decimals": 0
+    },
+    "brink_profile_3": {
+      "type": "number",
+      "title": {
+        "en": "Profile 3 flow",
+        "nl": "Debiet stand 3"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "slider",
+      "units": {
+        "en": "m³/h",
+        "nl": "m³/h"
+      },
+      "min": 50,
+      "max": 400,
+      "step": 5,
+      "decimals": 0
+    },
+    "brink_switch_position": {
+      "type": "number",
+      "title": {
+        "en": "Switch position",
+        "nl": "Schakelaarstand"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "decimals": 0
+    }
+  }
+}

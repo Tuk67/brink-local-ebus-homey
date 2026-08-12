@@ -1,0 +1,43 @@
+{
+  "name": { "en": "Brink Excellent Local", "nl": "Brink Excellent Lokaal" },
+  "class": "fan",
+  "platforms": ["local"],
+  "connectivity": ["lan"],
+  "capabilities": [
+    "brink_fan_mode",
+    "measure_temperature.inside",
+    "measure_temperature.outside",
+    "brink_bypass_status",
+    "brink_bypass_open",
+    "alarm_filter",
+    "brink_actual_inlet_flow",
+    "brink_actual_exhaust_flow",
+    "brink_device_model",
+    "brink_switch_position",
+    "brink_profile_0",
+    "brink_profile_1",
+    "brink_profile_2",
+    "brink_profile_3",
+    "brink_bypass_temperature",
+    "brink_bypass_hysteresis"
+  ],
+  "capabilitiesOptions": {
+    "measure_temperature.inside": { "title": { "en": "Inside temperature", "nl": "Binnentemperatuur" } },
+    "measure_temperature.outside": { "title": { "en": "Outside temperature", "nl": "Buitentemperatuur" } },
+    "alarm_filter": { "title": { "en": "Filter notification", "nl": "Filtermelding" } }
+  },
+  "images": {
+    "small": "/drivers/brink400/assets/images/small.png",
+    "large": "/drivers/brink400/assets/images/large.png"
+  },
+  "icon": "/drivers/brink400/assets/icon.svg",
+  "pair": [
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "options": { "singular": false },
+      "navigation": { "next": "add_devices" }
+    },
+    { "id": "add_devices", "template": "add_devices" }
+  ]
+}

@@ -6,3 +6,8 @@
 sdkconfig.esp32*
 managed_components
 build/
+__pycache__/
+*.pyc
+homey-app/node_modules/
+homey-app/.homeybuild/
+*.bin

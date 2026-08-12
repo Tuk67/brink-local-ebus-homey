@@ -1,4 +1,5 @@
 #include "ConfigManager.hpp"
+#include "BrinkAuth.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -332,12 +333,14 @@ bool ConfigManager::writeConfigJson(const std::string& body,
 }
 
 esp_err_t ConfigManager::handleGet(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   HttpUtils::sendResponse(req, "200 OK", "application/json;charset=utf-8",
                           readConfigJson());
   return ESP_OK;
 }
 
 esp_err_t ConfigManager::handleSet(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   std::string error;
   const std::string body = HttpUtils::readBody(req);
   if (!writeConfigJson(body, error)) {
@@ -350,6 +353,7 @@ esp_err_t ConfigManager::handleSet(httpd_req_t* req) {
 }
 
 esp_err_t ConfigManager::handleReset(httpd_req_t* req) {
+  if (!requireMutationAuth(req)) return ESP_OK;
   resetConfig();
   HttpUtils::sendResponse(req, "200 OK", "text/plain", "Config reset");
   return ESP_OK;

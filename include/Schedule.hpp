@@ -38,6 +38,13 @@ class Schedule {
 
   void handleWrite(const std::vector<uint8_t>& command);
 
+  bool handleAllowedRead(const std::string& key);
+  const std::string getAllowedReadResultJson() const;
+  bool handleAllowedWrite(const std::string& key, const int32_t rawValue);
+  const std::string getAllowedWriteResultJson() const;
+  const std::string getBrinkSemanticCommandJson() const;
+  const std::string getBrinkStatusJson() const;
+
   void toggleForward(bool enable);
   void handleForwardFilter(const std::vector<std::string>& filters);
 
@@ -113,6 +120,49 @@ class Schedule {
   uint32_t busRequestFailed = 0;
   uint32_t sendingFailed = 0;
 
+  std::string allowedReadKey;
+  std::string allowedReadState = "idle";
+  std::vector<uint8_t> allowedReadMaster;
+  std::vector<uint8_t> allowedReadSlave;
+
+  std::string allowedWriteKey;
+  int32_t allowedWriteRawValue = 0;
+  std::string allowedWriteState = "idle";
+  std::vector<uint8_t> allowedWriteMaster;
+  std::vector<uint8_t> allowedWriteSlave;
+
+  struct CachedBrinkValue {
+    bool valid = false;
+    int32_t raw = 0;
+    uint32_t updated = 0;
+    bool hasRange = false;
+    int32_t minimum = 0;
+    int32_t maximum = 0;
+    int32_t step = 0;
+    int32_t defaultValue = 0;
+  };
+
+  CachedBrinkValue fanModeCache;
+  CachedBrinkValue bypassStatusCache;
+  CachedBrinkValue outsideTemperatureCache;
+  std::map<std::string, CachedBrinkValue> selectedBrinkCache;
+  uint8_t automaticReadIndex = 0;
+  uint8_t slowAutomaticReadIndex = 0;
+  uint32_t lastAutomaticRead = 0;
+  uint32_t lastSlowAutomaticRead = 0;
+  std::string priorityReadKey;
+  uint32_t priorityReadDue = 0;
+#if defined(BRINK_SEMANTIC_API)
+  uint8_t bypassRefreshReadsRemaining = 0;
+  uint32_t bypassRefreshDue = 0;
+#endif
+#if defined(BRINK_SEMANTIC_API)
+  uint32_t automaticReadInterval = 10 * 1000;
+#else
+  uint32_t automaticReadInterval = 15 * 1000;
+#endif
+  uint32_t slowAutomaticReadInterval = 60 * 1000;
+
   bool forward = false;
   std::vector<std::vector<uint8_t>> forwardfilters;
 
@@ -144,6 +194,13 @@ class Schedule {
   void handleCommandQueue();
 
   void enqueueCommand(const QueuedCommand& cmd);
+
+  bool queueAllowedRead(const std::string& key);
+
+  void enqueueAutomaticRead(const uint32_t currentMillis);
+
+  void updateBrinkCache(const std::vector<uint8_t>& master,
+                        const std::vector<uint8_t>& slave);
 
   void enqueueScheduleCommand();
 

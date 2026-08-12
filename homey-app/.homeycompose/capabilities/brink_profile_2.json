@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Profile 2 flow", "nl": "Debiet stand 2" },
+  "getable": true, "setable": true, "uiComponent": "slider", "units": { "en": "m³/h", "nl": "m³/h" }, "min": 50, "max": 400, "step": 5, "decimals": 0
+}

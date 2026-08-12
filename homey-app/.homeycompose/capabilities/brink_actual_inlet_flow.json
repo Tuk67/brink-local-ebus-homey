@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Actual inlet flow", "nl": "Actueel toevoerdebiet" },
+  "getable": true, "setable": false, "uiComponent": "sensor", "units": { "en": "m³/h", "nl": "m³/h" }, "decimals": 0
+}

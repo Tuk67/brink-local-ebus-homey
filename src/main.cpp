@@ -17,6 +17,8 @@
 #include <cerrno>
 #include <cstring>
 
+#include "BrinkSafety.hpp"
+#include "BrinkAuth.hpp"
 #include "Logger.hpp"
 
 #if defined(EBUS_INTERNAL)
@@ -205,6 +207,7 @@ void check_reset() {
   while (gpio_get_level(static_cast<gpio_num_t>(RESET_PIN)) == 0) {
     if ((uint32_t)(esp_timer_get_time() / 1000ULL) > resetStart + RESET_MS) {
       configManager.resetConfig();
+      brinkAuth.clearCredential();
       restart();
     }
   }
@@ -267,8 +270,10 @@ void saveParamsCallback() {
 
 #if defined(EBUS_INTERNAL)
   std::string ebusAddress = configManager.readString("ebusAddress", "ff");
-  ebusController.setAddress(
-      uint8_t(std::strtoul(ebusAddress.c_str(), nullptr, 16)));
+  ebusController.setAddress(brink::kAllowlistedReadsEnabled
+                                ? brink::kReadOnlySourceAddress
+                                : uint8_t(std::strtoul(
+                                      ebusAddress.c_str(), nullptr, 16)));
   ebusController.setWindow(configManager.readInt("busisrWindow", 4300));
   ebusController.setOffset(configManager.readInt("busisrOffset", 80));
 
@@ -292,7 +297,13 @@ void saveParamsCallback() {
   std::string mqttUserValue = configManager.readString("mqttUser");
   std::string mqttPassValue = configManager.readString("mqttPass");
   std::string rootTopicValue = configManager.readString("rootTopic", "");
+#if defined(BRINK_SEMANTIC_API)
+  // The secure semantic product surface is HTTP-only. Retained MQTT/HA
+  // settings must not create a second, unauthenticated command channel.
+  mqtt.setEnabled(false);
+#else
   mqtt.setEnabled(configManager.readBool("mqttEnabled"));
+#endif
   mqtt.setServer(mqttServerValue.c_str(), 1883);
   mqtt.setCredentials(mqttUserValue.c_str(), mqttPassValue.c_str());
   if (!rootTopicValue.empty()) {
@@ -303,9 +314,13 @@ void saveParamsCallback() {
   schedule.setPublishCounter(configManager.readBool("mqttPublishCnt"));
   schedule.setPublishTiming(configManager.readBool("mqttPublishTmg"));
 
+#if defined(BRINK_SEMANTIC_API)
+  mqttha.setEnabled(false);
+#else
   mqttha.setEnabled(configManager.readBool("haEnabledParam"));
   mqttha.publishDeviceInfo();
   mqttha.publishComponents();
+#endif
 #endif
 }
 
@@ -449,6 +464,24 @@ const std::string getStatusJson() {
   cJSON_AddNumberToObject(ebus, "BusIsr_Offset",
                           configManager.readInt("busisrOffset", 80));
 
+  cJSON* runtime = cJSON_AddObjectToObject(doc, "Runtime_Mode");
+  cJSON_AddStringToObject(runtime, "Build", brink::buildMode());
+  cJSON_AddBoolToObject(runtime, "Standalone", brink::kStandalone);
+  cJSON_AddBoolToObject(runtime, "Passive_Only", brink::kPassiveOnly);
+  cJSON_AddBoolToObject(runtime, "Read_Only", brink::kReadOnly);
+  cJSON_AddBoolToObject(runtime, "Allowlisted_Reads_Enabled",
+                        brink::kAllowlistedReadsEnabled);
+  cJSON_AddBoolToObject(runtime, "Bridge_Write_Ports_Enabled",
+                        brink::kBridgeWritePortsEnabled);
+  cJSON_AddBoolToObject(runtime, "Active_Bus_Commands_Enabled",
+                        brink::kActiveBusCommandsEnabled);
+  cJSON_AddBoolToObject(runtime, "Write_Commands_Enabled",
+                        brink::kWriteCommandsEnabled);
+  cJSON_AddBoolToObject(runtime, "Allowlisted_Writes_Enabled",
+                        brink::kAllowlistedWrites);
+  cJSON_AddStringToObject(runtime, "Effective_eBUS_Source_Address",
+                          brink::kAllowlistedReadsEnabled ? "31" : "configured");
+
   // Schedule
   cJSON* scheduleObj = cJSON_AddObjectToObject(doc, "Schedule");
   cJSON_AddBoolToObject(scheduleObj, "Inquiry_Of_Existence",
@@ -519,6 +552,7 @@ extern "C" void app_main(void) {
   startCaptiveDns();
   SetupHttpHandlers();
   configManager.begin();
+  brinkAuth.begin();
   HttpUtils::setCustomHeaders(configManager.readString("httpHeaders", ""));
   upgradeManager.begin();
   SetupHttpFallbackHandlers();
@@ -541,20 +575,30 @@ extern "C" void app_main(void) {
   std::string mqttUserValue = configManager.readString("mqttUser");
   std::string mqttPassValue = configManager.readString("mqttPass");
   std::string rootTopicValue = configManager.readString("rootTopic", "");
+#if defined(BRINK_SEMANTIC_API)
+  mqtt.setEnabled(false);
+#else
   mqtt.setEnabled(configManager.readBool("mqttEnabled"));
+#endif
   mqtt.setup(unique_id);
   mqtt.setServer(mqttServerValue.c_str(), 1883);
   mqtt.setCredentials(mqttUserValue.c_str(), mqttPassValue.c_str());
   if (!rootTopicValue.empty()) {
     mqtt.setRootTopic(rootTopicValue);
   }
+#if !defined(BRINK_SEMANTIC_API)
   mqtt.start();
+#endif
   mqtt.setStatusProvider([]() { return getMqttStatusJson(); });
 
   mqttha.setUniqueId(mqtt.getUniqueId());
   mqttha.setRootTopic(mqtt.getRootTopic());
   mqttha.setWillTopic(mqtt.getWillTopic());
+#if defined(BRINK_SEMANTIC_API)
+  mqttha.setEnabled(false);
+#else
   mqttha.setEnabled(configManager.readBool("haEnabledParam"));
+#endif
 
   mqttha.setThingName(configManager.readString("thingName", "esp-eBus").c_str()); 
   mqttha.setThingHwVersion(getAdapterHwVersionString());
@@ -571,7 +615,9 @@ extern "C" void app_main(void) {
   });
 #endif
 
+#if !defined(BRINK_SEMANTIC_API)
   espOtaManager.begin();
+#endif
   enableTX();
 
 #if defined(EBUS_INTERNAL)
@@ -581,8 +627,12 @@ extern "C" void app_main(void) {
                                .timer_group = 1,
                                .timer_idx = 0};
 
-  ebusConfig.address = uint8_t(std::strtoul(
-      configManager.readString("ebusAddress", "ff").c_str(), nullptr, 16));
+  ebusConfig.address = brink::kAllowlistedReadsEnabled
+                           ? brink::kReadOnlySourceAddress
+                           : uint8_t(std::strtoul(
+                                 configManager.readString("ebusAddress", "ff")
+                                     .c_str(),
+                                 nullptr, 16));
   ebusConfig.window = configManager.readInt("busisrWindow", 4300);
   ebusConfig.offset = configManager.readInt("busisrOffset", 80);
   ebusConfig.bus = busConfig;
@@ -592,9 +642,13 @@ extern "C" void app_main(void) {
   ebusController.start();
 
   deviceManager.setEbusHandler(ebusController.getHandler());
-  deviceManager.setScanOnStartup(configManager.readBool("scanOnStartPrm"));
+  deviceManager.setScanOnStartup(
+      brink::kActiveBusCommandsEnabled &&
+      configManager.readBool("scanOnStartPrm"));
 
-  schedule.setSendInquiryOfExistence(configManager.readBool("inquiryExistPrm"));
+  schedule.setSendInquiryOfExistence(
+      brink::kActiveBusCommandsEnabled &&
+      configManager.readBool("inquiryExistPrm"));
   schedule.setFirstCommandAfterStart(
       configManager.readInt("firstCmdAfterSt", 10));
   schedule.setPublishCounter(configManager.readBool("mqttPublishCnt"));
@@ -614,9 +668,17 @@ extern "C" void app_main(void) {
   store.loadCommands();  // install saved commands
   cron.initFileSystem();
   cron.loadRules();
+#if !defined(BRINK_PASSIVE_ONLY) && !defined(BRINK_READ_ONLY)
   cron.start();
+#elif defined(BRINK_READ_ONLY)
+  logger.info("Read-only mode: cron execution disabled");
+#else
+  logger.info("Passive-only mode: cron execution disabled");
+#endif
+#if !defined(BRINK_SEMANTIC_API)
   mqttha.publishComponents();
   mqtt.startTask();
+#endif
 #else
   if (!startClientRuntime()) {
     logger.error("Failed to start client runtime");

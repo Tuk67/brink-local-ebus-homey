@@ -1,0 +1,22 @@
+{
+  "id": "com.local.brink400",
+  "version": "0.3.2",
+  "compatibility": ">=12.0.1",
+  "runtime": "nodejs",
+  "platforms": ["local"],
+  "sdk": 3,
+  "brandColor": "#315C48",
+  "name": { "en": "Brink Excellent Local", "nl": "Brink Excellent Lokaal" },
+  "description": {
+    "en": "Local control and monitoring for secured Brink Excellent eBUS adapters.",
+    "nl": "Lokale bediening en meting via beveiligde Brink Excellent-eBUS-adapters."
+  },
+  "category": "climate",
+  "tags": { "en": ["Brink", "ventilation", "eBUS"], "nl": ["Brink", "ventilatie", "eBUS"] },
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": { "name": "Local" }
+}

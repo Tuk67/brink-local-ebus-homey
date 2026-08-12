@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Actual exhaust flow", "nl": "Actueel afvoerdebiet" },
+  "getable": true, "setable": false, "uiComponent": "sensor", "units": { "en": "m³/h", "nl": "m³/h" }, "decimals": 0
+}

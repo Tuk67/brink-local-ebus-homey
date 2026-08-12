@@ -1,0 +1,4 @@
+{
+  "type": "string", "title": { "en": "Device model", "nl": "Toestelmodel" },
+  "getable": true, "setable": false, "uiComponent": "sensor"
+}

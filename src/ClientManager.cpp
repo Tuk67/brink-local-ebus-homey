@@ -11,6 +11,7 @@
 
 #include <algorithm>
 
+#include "BrinkSafety.hpp"
 #include "Logger.hpp"
 
 // C++11 compatible make_unique
@@ -26,8 +27,12 @@ ClientManager::ClientManager() = default;
 void ClientManager::start(ebus::Bus* bus, ebus::BusHandler* busHandler,
                           ebus::Request* request) {
   createListenSocket(readonlyServer);
+#if !defined(BRINK_STANDALONE)
   createListenSocket(regularServer);
   createListenSocket(enhancedServer);
+#else
+  logger.info("Standalone mode: TCP 3333/3335 write bridges disabled");
+#endif
 
   this->bus = bus;
   this->busHandler = busHandler;
@@ -225,6 +230,8 @@ void ClientManager::acceptClients() {
     logger.info("ReadOnly client connected");
   }
 
+  // A standalone image must never admit an external byte-level writer.
+#if !defined(BRINK_STANDALONE)
   // Accept regular clients
   for (;;) {
     const int clientFd = acceptClient(regularServer);
@@ -240,6 +247,7 @@ void ClientManager::acceptClients() {
     clients.push_back(make_unique<EnhancedClient>(clientFd, request));
     logger.info("Enhanced client connected");
   }
+#endif
 
   // Clean up disconnected clients
   clients.erase(

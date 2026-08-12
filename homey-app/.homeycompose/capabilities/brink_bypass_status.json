@@ -1,0 +1,14 @@
+{
+  "type": "enum",
+  "title": { "en": "Bypass status", "nl": "Bypassstatus" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "values": [
+    { "id": "opening", "title": { "en": "Opening", "nl": "Opent" } },
+    { "id": "closing", "title": { "en": "Closing", "nl": "Sluit" } },
+    { "id": "open", "title": { "en": "Open", "nl": "Open" } },
+    { "id": "closed", "title": { "en": "Closed", "nl": "Dicht" } },
+    { "id": "unknown", "title": { "en": "Unknown", "nl": "Onbekend" } }
+  ]
+}
