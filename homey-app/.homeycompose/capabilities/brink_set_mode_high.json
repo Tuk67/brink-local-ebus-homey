@@ -1,0 +1,7 @@
+{
+  "type": "boolean",
+  "title": { "en": "Set High", "nl": "Zet Stand 3" },
+  "getable": false,
+  "setable": true,
+  "uiComponent": "button"
+}

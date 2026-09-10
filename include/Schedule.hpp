@@ -155,6 +155,8 @@ class Schedule {
 #if defined(BRINK_SEMANTIC_API)
   uint8_t bypassRefreshReadsRemaining = 0;
   uint32_t bypassRefreshDue = 0;
+  uint8_t inletRefreshReadsRemaining = 0;
+  uint32_t inletRefreshDue = 0;
 #endif
 #if defined(BRINK_SEMANTIC_API)
   uint32_t automaticReadInterval = 10 * 1000;

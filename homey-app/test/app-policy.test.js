@@ -56,7 +56,15 @@ test('availability tolerates one non-retried fast-poll miss', () => {
 
 test('Homey presentation hides duplicates and supports inverted conditions', () => {
   const fanMode = JSON.parse(read('.homeycompose/capabilities/brink_fan_mode.json'));
+  const fanModePicker = JSON.parse(read('.homeycompose/capabilities/brink_fan_mode_picker_v2.json'));
   assert.deepEqual(fanMode.values.map(({ id }) => id), ['holiday', 'reduced', 'normal', 'high']);
+  assert.equal(fanMode.getable, true);
+  assert.equal(fanMode.setable, false);
+  assert.equal(fanMode.uiComponent, null);
+  assert.deepEqual(fanModePicker.values.map(({ id }) => id), ['holiday', 'reduced', 'normal', 'high']);
+  assert.equal(fanModePicker.getable, true);
+  assert.equal(fanModePicker.setable, false);
+  assert.equal(fanModePicker.uiComponent, null);
   assert.equal(JSON.parse(read('.homeycompose/capabilities/brink_bypass_open.json')).uiComponent, null);
   assert.equal(JSON.parse(read('.homeycompose/capabilities/brink_profile_0.json')).uiComponent, null);
 
@@ -66,13 +74,63 @@ test('Homey presentation hides duplicates and supports inverted conditions', () 
 
 test('visible layer contains the selected readings, writes and flow cards', () => {
   const manifest = JSON.parse(read('drivers/brink400/driver.compose.json'));
+  assert.deepEqual(manifest.capabilities, [
+    'brink_fan_mode_display', 'brink_actual_inlet_flow',
+    'measure_temperature.outside', 'measure_temperature.inside',
+    'brink_bypass_status', 'brink_bypass_temperature_display',
+    'brink_bypass_hysteresis_display', 'alarm_filter',
+    'brink_profile_1_display', 'brink_profile_2_display', 'brink_profile_3_display',
+    'brink_switch_position',
+    'brink_fan_mode',
+    'brink_set_mode_holiday', 'brink_set_mode_reduced',
+    'brink_set_mode_normal', 'brink_set_mode_high',
+    'brink_bypass_temperature', 'brink_bypass_hysteresis',
+    'brink_profile_1', 'brink_profile_2', 'brink_profile_3',
+  ]);
   for (const capability of [
     'brink_fan_mode', 'brink_bypass_status', 'measure_temperature.inside',
     'measure_temperature.outside', 'brink_actual_inlet_flow',
-    'brink_actual_exhaust_flow', 'alarm_filter', 'brink_profile_1',
+    'alarm_filter', 'brink_profile_1',
     'brink_profile_2', 'brink_profile_3', 'brink_bypass_temperature',
     'brink_bypass_hysteresis',
   ]) assert.ok(manifest.capabilities.includes(capability), capability);
+  for (const removed of [
+    'brink_actual_exhaust_flow', 'brink_bypass_open',
+    'brink_device_model', 'brink_profile_0',
+    'brink_fan_mode_picker_v2',
+  ]) assert.ok(!manifest.capabilities.includes(removed), removed);
+  for (const migrationOnly of [
+    'brink_set_mode_holiday', 'brink_set_mode_reduced',
+    'brink_set_mode_normal', 'brink_set_mode_high',
+  ]) assert.doesNotThrow(() => JSON.parse(read(`.homeycompose/capabilities/${migrationOnly}.json`)));
+
+  assert.equal(manifest.capabilitiesOptions['measure_temperature.outside'].title.en, 'Inlet temperature');
+  assert.equal(manifest.capabilitiesOptions['measure_temperature.inside'].title.en, 'Outlet temperature');
+
+  const mirroredSensors = [
+    'brink_fan_mode_display', 'brink_bypass_temperature_display',
+    'brink_bypass_hysteresis_display', 'brink_profile_1_display',
+    'brink_profile_2_display', 'brink_profile_3_display',
+  ];
+  for (const capability of mirroredSensors) {
+    const definition = JSON.parse(read(`.homeycompose/capabilities/${capability}.json`));
+    assert.equal(definition.getable, true, capability);
+    assert.equal(definition.setable, false, capability);
+    assert.equal(definition.uiComponent, 'sensor', capability);
+  }
+
+  const device = read('drivers/brink400/device.js');
+  assert.doesNotMatch(device, /registerCapabilityListener\('brink_fan_mode'/);
+  assert.doesNotMatch(device, /registerCapabilityListener\('brink_fan_mode_picker_v2'/);
+  assert.doesNotMatch(device, /probeFanModePicker|fanModePickerV2Probe/);
+  assert.match(device, /registerCapabilityListener\(`brink_set_mode_/);
+  assert.match(device, /obsoleteCapabilities = \['brink_fan_mode_picker_v2'\]/);
+  assert.match(device, /await this\.migrateDisplayCapabilities\(\)/);
+  assert.match(device, /removeCapability\(capability\)/);
+  assert.match(device, /addCapability\(capability\)/);
+  for (const capability of mirroredSensors) {
+    assert.match(device, new RegExp(`setValue\\('${capability}'`), capability);
+  }
 
   const flow = JSON.parse(read('drivers/brink400/driver.flow.compose.json'));
   for (const id of ['bypass_changed', 'fan_mode_changed', 'outside_temperature_changed']) {

@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Bypass hysteresis", "nl": "Bypasshysterese" },
+  "getable": true, "setable": false, "uiComponent": "sensor", "units": { "en": "°C", "nl": "°C" }, "decimals": 1
+}

@@ -1,0 +1,7 @@
+{
+  "type": "boolean",
+  "title": { "en": "Set Holiday", "nl": "Zet Vakantie" },
+  "getable": false,
+  "setable": true,
+  "uiComponent": "button"
+}

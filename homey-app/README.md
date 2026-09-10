@@ -4,6 +4,16 @@ Experimental Homey Apps SDK v3 app for secured Excellent300 and Excellent400
 adapters. The app talks only to the semantic HTTP cache/API; it never sends raw
 eBUS telegrams.
 
+Version 0.3.11 uses four explicit mode buttons and removes the unreliable mode
+picker from both devices. The actual mode remains available as read-only state.
+Migration preserves the existing sensor capabilities and Insights history.
+
+With firmware `.9`, a successful fan-mode/profile command or a detected external
+mode change schedules three extra measured inlet-flow reads. Homey polls the
+local cache every three seconds for at most twelve samples so those measurements
+are shown promptly. The app remains compatible with firmware `.8`, which keeps
+the normal roughly 80-second airflow measurement cadence.
+
 Pairing currently probes only the explicit development targets in `targets.js`.
 The checked-in entries use reserved documentation addresses and must be changed
 for a test installation. Pairing requires the firmware-reported slave/family
@@ -20,7 +30,7 @@ eBUS traffic because the ESP serves its local cache.
 Run offline checks:
 
 ```powershell
-npm install
+npm ci
 npm run assets
 npm test
 npm run validate

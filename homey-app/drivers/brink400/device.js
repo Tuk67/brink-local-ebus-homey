@@ -12,13 +12,44 @@ const COMMAND_TIMEOUT_MS = 5000;
 const WRITE_REFRESH_TIMEOUT_MS = 8000;
 const FAN_MODES = new Set(['holiday', 'reduced', 'normal', 'high']);
 const BYPASS_STATES = new Set(['opening', 'closing', 'open', 'closed']);
+const DEVICE_CAPABILITIES = [
+  // Read-only sensorlaag, exact in de gewenste informatievolgorde.
+  'brink_fan_mode_display',
+  'brink_actual_inlet_flow',
+  'measure_temperature.outside',
+  'measure_temperature.inside',
+  'brink_bypass_status',
+  'brink_bypass_temperature_display',
+  'brink_bypass_hysteresis_display',
+  'alarm_filter',
+  'brink_profile_1_display',
+  'brink_profile_2_display',
+  'brink_profile_3_display',
+  'brink_switch_position',
+  // Interne actuele modus voor Flowcompatibiliteit; bewust zonder UI.
+  'brink_fan_mode',
+  // Alleen expliciete knoppen mogen de ventilatiestand veranderen.
+  'brink_set_mode_holiday',
+  'brink_set_mode_reduced',
+  'brink_set_mode_normal',
+  'brink_set_mode_high',
+  // Overige bedieningslaag; Homey zet sliders op het controlscherm.
+  'brink_bypass_temperature',
+  'brink_bypass_hysteresis',
+  'brink_profile_1',
+  'brink_profile_2',
+  'brink_profile_3',
+];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 module.exports = class Brink400Device extends Homey.Device {
   async onInit() {
+    this.stopped = false;
     this.writeInProgress = false;
     this.pollTimer = null;
+    this.flowRefreshTimer = null;
+    this.flowRefreshGeneration = 0;
     const host = this.getStoreValue('host');
     this.target = targetForHost(host);
     if (!this.target || this.getData().id !== this.target.id) {
@@ -32,7 +63,13 @@ module.exports = class Brink400Device extends Homey.Device {
       await this.setStoreValue('needsPairing', false);
     }
 
-    this.registerCapabilityListener('brink_fan_mode', (value) => this.setFanMode(value));
+    await this.migrateDisplayCapabilities();
+
+    await this.poll().catch(this.error);
+
+    for (const mode of FAN_MODES) {
+      this.registerCapabilityListener(`brink_set_mode_${mode}`, () => this.setFanMode(mode));
+    }
     for (const profile of [1, 2, 3]) {
       this.registerCapabilityListener(`brink_profile_${profile}`, (value) =>
         this.setProfileFlow(profile, value));
@@ -42,12 +79,29 @@ module.exports = class Brink400Device extends Homey.Device {
     this.registerCapabilityListener('brink_bypass_hysteresis', (value) =>
       this.setBypassHysteresis(value));
 
-    await this.poll().catch(this.error);
     this.schedulePoll();
   }
 
+  async migrateDisplayCapabilities() {
+    const obsoleteCapabilities = ['brink_fan_mode_picker_v2'];
+    for (const capability of obsoleteCapabilities) {
+      if (this.hasCapability(capability)) await this.removeCapability(capability);
+    }
+
+    // Behoud bestaande sensoren en hun Insights-history; voeg alleen toe.
+    for (const capability of DEVICE_CAPABILITIES) {
+      if (!this.hasCapability(capability)) await this.addCapability(capability);
+    }
+  }
+
   onDeleted() {
+    this.stopped = true;
     if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
+    this.cancelFlowRefresh();
+  }
+
+  onUninit() {
+    this.onDeleted();
   }
 
   async onSettings({ newSettings, changedKeys }) {
@@ -55,6 +109,7 @@ module.exports = class Brink400Device extends Homey.Device {
   }
 
   schedulePoll(interval) {
+    if (this.stopped) return;
     if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
     const seconds = Number(interval || this.getSetting('poll_interval_seconds') || 15);
     this.pollTimer = this.homey.setTimeout(async () => {
@@ -113,6 +168,7 @@ module.exports = class Brink400Device extends Homey.Device {
 
     await Promise.all([
       this.setValue('brink_fan_mode', validMode ? mode : null),
+      this.setValue('brink_fan_mode_display', validMode ? mode : null),
       this.setValue('brink_bypass_status', validBypass ? bypass : null),
       this.setValue('brink_bypass_open', validBypass ? bypass === 'open' : null),
       this.setValue('measure_temperature.inside', status.inside_temperature_c),
@@ -128,6 +184,11 @@ module.exports = class Brink400Device extends Homey.Device {
       this.setValue('brink_profile_3', status.airflow_mode_3_m3h),
       this.setValue('brink_bypass_temperature', status.bypass_temperature_c),
       this.setValue('brink_bypass_hysteresis', status.bypass_hysteresis_c),
+      this.setValue('brink_profile_1_display', status.airflow_mode_1_m3h),
+      this.setValue('brink_profile_2_display', status.airflow_mode_2_m3h),
+      this.setValue('brink_profile_3_display', status.airflow_mode_3_m3h),
+      this.setValue('brink_bypass_temperature_display', status.bypass_temperature_c),
+      this.setValue('brink_bypass_hysteresis_display', status.bypass_hysteresis_c),
     ]);
 
     if (validBypass && previousBypass !== null && previousBypass !== bypass) {
@@ -135,6 +196,7 @@ module.exports = class Brink400Device extends Homey.Device {
     }
     if (validMode && previousMode !== null && previousMode !== mode) {
       await this.driver.fanModeChangedTrigger.trigger(this, { mode }, {});
+      if (!this.writeInProgress) this.scheduleFlowRefresh();
     }
     if (previousOutside !== null && previousOutside !== status.outside_temperature_c) {
       await this.driver.outsideTemperatureChangedTrigger.trigger(
@@ -192,9 +254,43 @@ module.exports = class Brink400Device extends Homey.Device {
   }
 
   setFanMode(mode) {
+    if (!FAN_MODES.has(mode)) throw new Error('Ongeldige ventilatiestand.');
+    if (this.writeInProgress) throw new Error('Er loopt al een Brink400-opdracht.');
+    if (this.getCapabilityValue('brink_fan_mode') === mode) return Promise.resolve();
     return this.runWrite('/api/v1/brink/mode', { mode },
       (status) => String(status.fan_mode || '').toLowerCase() === mode,
-      { capability: 'brink_fan_mode', value: mode });
+      { capability: 'brink_fan_mode', value: mode })
+      .then((result) => { this.scheduleFlowRefresh(); return result; });
+  }
+
+  cancelFlowRefresh() {
+    this.flowRefreshGeneration = (this.flowRefreshGeneration || 0) + 1;
+    if (this.flowRefreshTimer) this.homey.clearTimeout(this.flowRefreshTimer);
+    this.flowRefreshTimer = null;
+  }
+
+  scheduleFlowRefresh() {
+    if (this.stopped) return;
+    this.cancelFlowRefresh();
+    const generation = this.flowRefreshGeneration;
+    let remaining = 12;
+    const sample = async () => {
+      if (generation !== this.flowRefreshGeneration) return;
+      this.flowRefreshTimer = null;
+      try {
+        if (!this.writeInProgress) {
+          // Alleen HTTP-cache; firmware verzorgt de gerichte eBUS-metingen.
+          await this.poll();
+        }
+      } catch (error) {
+        this.log(`Extra debietmeting overgeslagen: ${error.message}`);
+      }
+      remaining -= 1;
+      if (remaining > 0 && generation === this.flowRefreshGeneration) {
+        this.flowRefreshTimer = this.homey.setTimeout(sample, 3000);
+      }
+    };
+    this.flowRefreshTimer = this.homey.setTimeout(sample, 3000);
   }
 
   setProfileFlow(profile, flow) {
@@ -203,7 +299,8 @@ module.exports = class Brink400Device extends Homey.Device {
     return this.runWrite('/api/v1/brink/profile',
       { profile: numericProfile, flow_m3h: numericFlow },
       (status) => Number(status[`airflow_mode_${numericProfile}_m3h`]) === numericFlow,
-      { capability: `brink_profile_${numericProfile}`, value: numericFlow });
+      { capability: `brink_profile_${numericProfile}`, value: numericFlow })
+      .then((result) => { this.scheduleFlowRefresh(); return result; });
   }
 
   setBypassMode(mode) {

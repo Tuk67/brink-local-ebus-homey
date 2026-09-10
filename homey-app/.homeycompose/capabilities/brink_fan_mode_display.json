@@ -1,0 +1,13 @@
+{
+  "type": "enum",
+  "title": { "en": "Fan mode", "nl": "Ventilatiestand" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "values": [
+    { "id": "holiday", "title": { "en": "Holiday", "nl": "Vakantie" } },
+    { "id": "reduced", "title": { "en": "Reduced", "nl": "Stand 1" } },
+    { "id": "normal", "title": { "en": "Normal", "nl": "Stand 2" } },
+    { "id": "high", "title": { "en": "High", "nl": "Stand 3" } }
+  ]
+}

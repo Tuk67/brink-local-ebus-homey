@@ -1,6 +1,6 @@
 # Local Brink eBUS adapter and Homey integration
 
-Experimental, fully local control and monitoring for Brink Excellent ventilation
+Community preview for fully local control and monitoring of Brink Excellent ventilation
 units using the ESP32-C3 Wi-Fi eBUS adapter. No Brink Home eModule, cloud service,
 Home Assistant or separate `ebusd` process is required.
 
@@ -12,9 +12,25 @@ The current implementation has been tested on:
   [`esp-arduino-ebus`](https://github.com/danielkucera/esp-arduino-ebus)
 - Homey Pro with Apps SDK v3
 
-This repository is a collaboration snapshot, not yet a Homey App Store release.
-In particular, pairing still uses an explicit target list that a developer must
-configure before installing the app.
+The current tested combination is firmware
+`v8.0-brink-standalone.9-secure-semantic-api` and Homey app `0.3.11`.
+Both Excellent models have been running in a real installation. This remains a
+developer/community release rather than a Homey App Store package: pairing uses
+an explicit target list that must be configured before installing the app.
+
+## What is new in the current release
+
+- Separate firmware builds for Excellent 300 (`0x3c`) and 400 (`0x7c`).
+- Four explicit fan-mode buttons in Homey. The unreliable enum picker was
+  removed, so opening the device controls cannot accidentally select Holiday.
+- After a successful fan-mode or profile write, firmware schedules three
+  measured inlet-flow reads at approximately +5, +15 and +25 seconds. Homey
+  temporarily polls the local cache so the physical airflow change appears
+  sooner. Failed eBUS measurements are not automatically retried.
+- Existing authenticated, allowlisted writes and forced readback remain in use.
+
+See [the release notes](docs/RELEASE_v8.0-brink-standalone.9-secure-semantic-api.md)
+for the validation scope and known limits.
 
 ## Repository layout
 
@@ -80,6 +96,16 @@ status polling and a targeted cache refresh.
 - Flow triggers for changed mode, bypass and outside temperature
 - Flow conditions for mode, bypass and temperature relationships
 - Flow actions for mode, profile airflow and bypass settings
+
+## Project status and feedback
+
+This has been tested on two installed units, but Brink firmware revisions and
+accessories vary. Start with monitoring, confirm the reported slave/family, and
+make reversible configuration changes only. Please use
+[GitHub Issues](https://github.com/Tuk67/brink-local-ebus-homey/issues) for
+hardware details, test results and reproducible problems. Contributions are
+welcome; keep the Excellent 300 and 400 targets explicit and preserve the
+authenticated, bounded, no-blind-write-retry policy.
 
 ## Provenance and licensing
 

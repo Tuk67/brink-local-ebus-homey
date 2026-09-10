@@ -2,8 +2,8 @@
   "type": "enum",
   "title": { "en": "Fan mode", "nl": "Ventilatiestand" },
   "getable": true,
-  "setable": true,
-  "uiComponent": "picker",
+  "setable": false,
+  "uiComponent": null,
   "values": [
     { "id": "holiday", "title": { "en": "Holiday", "nl": "Vakantie" } },
     { "id": "reduced", "title": { "en": "Reduced", "nl": "Stand 1" } },

@@ -15,7 +15,7 @@ class SemanticApiPolicyTests(unittest.TestCase):
         section = ini.split("[env:esp32-c3-brink-semantic]", 1)[1].split(
             "[env:esp32-c3-brink-semantic-300]", 1
         )[0]
-        self.assertIn("v8.0-brink-standalone.8-secure-semantic-api", section)
+        self.assertIn("v8.0-brink-standalone.9-secure-semantic-api", section)
         self.assertIn("-DBRINK_STANDALONE=1", section)
         self.assertIn("-DBRINK_READ_ONLY=1", section)
         self.assertIn("-DBRINK_SEMANTIC_API=1", section)
@@ -158,6 +158,16 @@ class SemanticApiPolicyTests(unittest.TestCase):
         self.assertIn("bypassRefreshReadsRemaining", header)
         refresh = schedule.split("bypassRefreshReadsRemaining = 12", 1)[1]
         self.assertNotIn("handleAllowedWrite", refresh.split("#endif", 1)[0])
+
+    def test_flow_refresh_is_bounded_and_only_queues_measurements(self):
+        schedule = self.read("src/Schedule.cpp")
+        refresh = schedule.split("// Three extra measured-flow reads", 1)[1].split("#endif", 1)[0]
+        self.assertIn('queueAllowedRead("ActualInletFlow")', refresh)
+        self.assertIn("--inletRefreshReadsRemaining", refresh)
+        self.assertIn("inletRefreshDue = currentMillis + 10 * 1000", refresh)
+        self.assertNotIn("handleAllowedWrite", refresh)
+        self.assertIn("fanModeCache.valid && fanModeCache.raw != raw", schedule)
+        self.assertIn("inletRefreshReadsRemaining = 3", schedule)
 
     def test_state_contract_exposes_selected_homey_values(self):
         schedule = self.read("src/Schedule.cpp")

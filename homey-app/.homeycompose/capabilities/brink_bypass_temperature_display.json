@@ -1,0 +1,4 @@
+{
+  "type": "number", "title": { "en": "Bypass temperature", "nl": "Bypasstemperatuur" },
+  "getable": true, "setable": false, "uiComponent": "sensor", "units": { "en": "°C", "nl": "°C" }, "decimals": 1
+}

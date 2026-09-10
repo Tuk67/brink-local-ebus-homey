@@ -1000,6 +1000,16 @@ void Schedule::enqueueAutomaticRead(const uint32_t currentMillis) {
     }
     return;
   }
+  // Three extra measured-flow reads after a mode/profile change. Consume a
+  // slot when queued, also on bus failure: never retry a failed telegram.
+  if (inletRefreshReadsRemaining > 0 &&
+      static_cast<int32_t>(currentMillis - inletRefreshDue) >= 0) {
+    if (queueAllowedRead("ActualInletFlow")) {
+      --inletRefreshReadsRemaining;
+      inletRefreshDue = currentMillis + 10 * 1000;
+    }
+    return;
+  }
 #endif
 #if defined(BRINK_SEMANTIC_API)
   if (currentMillis - lastSlowAutomaticRead >= slowAutomaticReadInterval) {
@@ -1039,6 +1049,13 @@ void Schedule::updateBrinkCache(const std::vector<uint8_t>& master,
   if (master[3] == 0x22) {
     switch (master[5]) {
       case 0x01:
+#if defined(BRINK_SEMANTIC_API)
+        if (fanModeCache.valid && fanModeCache.raw != raw &&
+            inletRefreshReadsRemaining == 0) {
+          inletRefreshReadsRemaining = 3;
+          inletRefreshDue = now + 5 * 1000;
+        }
+#endif
         fanModeCache = {true, raw, now};
         break;
       case 0x0e:
@@ -1222,6 +1239,14 @@ void Schedule::processActive(const Mode& mode,
       allowedWriteMaster = master;
       allowedWriteSlave = slave;
 #if defined(BRINK_SEMANTIC_API)
+      if (allowedWriteKey == "FanModeAlternative" ||
+          allowedWriteKey == "AirFlowRateMode1" ||
+          allowedWriteKey == "AirFlowRateMode2" ||
+          allowedWriteKey == "AirFlowRateMode3") {
+        inletRefreshReadsRemaining = 3;
+        inletRefreshDue =
+            (uint32_t)(esp_timer_get_time() / 1000ULL) + 5 * 1000;
+      }
       if (allowedWriteKey == "OperationBypassValve") {
         // Read-only refreshes only: at most twelve status reads over roughly
         // 35 seconds. A terminal Open/Closed result stops the sequence early.
