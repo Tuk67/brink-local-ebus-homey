@@ -20,8 +20,7 @@
 #include "Common.hpp"
 
 #include <algorithm>
-#include <iomanip>
-#include <sstream>
+#include <cstdlib>
 
 bool ebus::isMaster(const uint8_t& byte) {
   uint8_t hi = (byte & uint8_t(0xf0)) >> 4;
@@ -64,13 +63,14 @@ const std::string ebus::to_string(const uint8_t& byte) {
 }
 
 const std::string ebus::to_string(const std::vector<uint8_t>& vec) {
-  std::ostringstream ostr;
-
-  for (size_t i = 0; i < vec.size(); i++)
-    ostr << std::nouppercase << std::hex << std::setw(2) << std::setfill('0')
-         << static_cast<unsigned>(vec[i]);
-
-  return ostr.str();
+  static constexpr char digits[] = "0123456789abcdef";
+  std::string result;
+  result.reserve(vec.size() * 2);
+  for (const auto byte : vec) {
+    result.push_back(digits[byte >> 4]);
+    result.push_back(digits[byte & 0x0f]);
+  }
+  return result;
 }
 
 const std::vector<uint8_t> ebus::to_vector(const std::string& str) {

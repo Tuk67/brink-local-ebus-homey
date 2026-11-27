@@ -1,8 +1,15 @@
 {
-  "name": { "en": "Brink Excellent Local", "nl": "Brink Excellent Lokaal" },
+  "name": {
+    "en": "Brink Excellent Local",
+    "nl": "Brink Excellent Lokaal"
+  },
   "class": "fan",
-  "platforms": ["local"],
-  "connectivity": ["lan"],
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
   "capabilities": [
     "brink_fan_mode_display",
     "brink_actual_inlet_flow",
@@ -28,22 +35,54 @@
     "brink_profile_3"
   ],
   "capabilitiesOptions": {
-    "measure_temperature.outside": { "title": { "en": "Inlet temperature", "nl": "Inlaattemperatuur" } },
-    "measure_temperature.inside": { "title": { "en": "Outlet temperature", "nl": "Uitlaattemperatuur" } },
-    "alarm_filter": { "title": { "en": "Filter status", "nl": "Filterstatus" } }
+    "measure_temperature.outside": {
+      "title": {
+        "en": "Inlet temperature",
+        "nl": "Inlaattemperatuur"
+      }
+    },
+    "measure_temperature.inside": {
+      "title": {
+        "en": "Outlet temperature",
+        "nl": "Uitlaattemperatuur"
+      }
+    },
+    "alarm_filter": {
+      "title": {
+        "en": "Filter status",
+        "nl": "Filterstatus"
+      }
+    }
   },
   "images": {
     "small": "/drivers/brink400/assets/images/small.png",
-    "large": "/drivers/brink400/assets/images/large.png"
+    "large": "/drivers/brink400/assets/images/large.png",
+    "xlarge": "/drivers/brink400/assets/images/xlarge.png"
   },
   "icon": "/drivers/brink400/assets/icon.svg",
   "pair": [
     {
+      "id": "configure_adapter"
+    },
+    {
       "id": "list_devices",
       "template": "list_devices",
-      "options": { "singular": false },
-      "navigation": { "next": "add_devices" }
+      "options": {
+        "singular": true
+      },
+      "navigation": {
+        "next": "add_devices",
+        "prev": "configure_adapter"
+      }
     },
-    { "id": "add_devices", "template": "add_devices" }
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    }
+  ],
+  "repair": [
+    {
+      "id": "repair_adapter"
+    }
   ]
 }

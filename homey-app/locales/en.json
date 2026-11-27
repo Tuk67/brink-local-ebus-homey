@@ -1,0 +1,85 @@
+{
+  "pair": {
+    "title": "Connect your ventilation unit",
+    "instructions": "Connect your adapter to Wi-Fi, then find it below and select your ventilation unit. Homey checks the connection and whether Brink firmware needs to be installed. Checking does not change ventilation settings.",
+    "model": "Ventilation unit",
+    "address": "Adapter IP address",
+    "address_hint": "Use the local IPv4 address shown by your router. Reserve this address in your router so it stays the same.",
+    "connect": "Check connection",
+    "errors": {
+      "invalid_address": "Enter a local IPv4 address without a port or http:// prefix.",
+      "wrong_model": "The adapter firmware does not match the selected Excellent model. Check the model and firmware.",
+      "already_added": "This adapter has already been added to Homey.",
+      "invalid_adapter": "This adapter does not provide the required pairing interface.",
+      "already_paired": "This adapter is already paired. Restarting it will not remove its pairing. Use the recovery instructions before pairing again.",
+      "pairing_closed": "The pairing window is closed. Restart the unpaired adapter and try again within five minutes.",
+      "unreachable": "Cannot reach the adapter. Check its IP address, Wi-Fi connection and firmware.",
+      "configure_first": "Enter and check the adapter address first."
+    }
+  },
+  "device": {
+    "identity": "The adapter does not match this ventilation unit. Check the model and firmware.",
+    "unavailable": "Ventilation data unavailable: __reason__",
+    "stale": "The adapter readings are too old. Check the connection to the ventilation unit.",
+    "schema": "The adapter returned an unsupported status format.",
+    "busy": "A ventilation command is already in progress.",
+    "command_failed": "The ventilation command ended with status: __state__.",
+    "command_timeout": "The command result is uncertain. Check the ventilation unit before trying again.",
+    "invalid_mode": "Select a valid ventilation mode.",
+    "waiting_readings": "Waiting for the first temperature reading from the adapter.",
+    "disconnected": "Control disconnected. Choose Reconnect control to restore it.",
+    "invalid_connection": "Invalid connection request.",
+    "connection_unsupported": "This firmware does not support disconnecting. Update the adapter firmware first.",
+    "connection_uncertain": "Connection change could not be confirmed. Reopen Maintenance to check its state."
+  },
+  "repair": {
+    "title": "Repair connection",
+    "instructions": "Has the IP address changed? Enter the new address of the same adapter. Your device, Flows and saved key are preserved. This does not replace a lost key or pair a different adapter.",
+    "save": "Check and repair",
+    "errors": {
+      "invalid_address": "Enter a local IPv4 address without a port or http:// prefix.",
+      "wrong_model": "The adapter firmware does not match the selected Excellent model. Check the model and firmware.",
+      "invalid_adapter": "This adapter does not provide the required pairing interface.",
+      "identity_missing": "The adapter identity has not been saved yet. First reconnect the adapter at its original address.",
+      "identity_mismatch": "This is a different adapter. The address has not been changed.",
+      "credential_missing": "The adapter is no longer paired. Address repair cannot restore a lost pairing.",
+      "failed": "Repair failed. Check the address and connection, and wait for any active command to finish."
+    },
+    "success": "Connection checked",
+    "done": "Done",
+    "connection_help": "Disconnect blocks control while keeping your network settings, Homey device and Flows. Only this saved pairing can reconnect. This is not a factory reset or pairing with another Homey.",
+    "disconnect": "Disconnect control",
+    "reconnect": "Reconnect control",
+    "disconnect_confirm": "Disconnect control? Your saved pairing is retained so you can reconnect here.",
+    "disconnected": "Control disconnected. Choose Reconnect control to restore it.",
+    "reconnected": "Control reconnected."
+  },
+  "install": {
+    "discover": "Find adapters",
+    "select": "Choose a discovered adapter",
+    "none": "No suitable adapter found yet. Try again.",
+    "stock": "Standard eBUS adapter",
+    "introduction": "Homey checks whether your adapter supports installation. Automatic firmware installation is currently available for Excellent 400. Enter the adapter password below.",
+    "password": "Adapter password",
+    "prepare": "Check installation",
+    "confirmation": "Homey will replace the adapter firmware for the selected ventilation unit. Wi-Fi settings will be retained. Keep power connected and leave this screen open during upload. Check the model and adapter below before installing.",
+    "install": "Install Brink firmware",
+    "check": "Check installation and continue",
+    "states": {
+      "upload_started": "Sending firmware. Keep the adapter powered.",
+      "waiting_for_restart": "Upload received. Wait about a minute, then check the installation.",
+      "outcome_unknown": "The upload could not be confirmed. Wait a minute and check the installation. It will not be uploaded again.",
+      "verification_pending": "The expected firmware and adapter have not been confirmed yet. Check power and network, then check again. Do not reinstall.",
+      "ready_to_pair": "Firmware verified. Homey is preparing pairing."
+    },
+    "errors": {
+      "firmware_unavailable": "Automatic installation has not been released for this model yet.",
+      "adapter_password_invalid": "The adapter password is incorrect.",
+      "already_added": "This adapter has already been added to Homey.",
+      "installation_pending": "An installation has already started. Use the installation check.",
+      "confirmation_required": "Check the installation again before confirming.",
+      "identity_missing": "Homey cannot confirm the adapter identity yet. Search again for adapters on the same local network.",
+      "failed": "The installation check failed. Check the address, model, stock firmware and adapter password."
+    }
+  }
+}

@@ -19,7 +19,6 @@
 
 #include "Telegram.hpp"
 
-#include <sstream>
 
 ebus::TelegramType ebus::typeOf(const uint8_t byte) {
   if (byte == sym_broad)
@@ -376,55 +375,32 @@ bool ebus::Telegram::isValid() const {
 }
 
 const std::string ebus::Telegram::to_string() const {
-  std::ostringstream ostr;
-
-  ostr << toStringMaster();
-
+  std::string result = toStringMaster();
   if (masterState_ == SequenceState::seq_ok &&
       telegramType_ == TelegramType::master_slave)
-    ostr << " " << toStringSlave();
-
-  return ostr.str();
+    result += " " + toStringSlave();
+  return result;
 }
 
 const std::string ebus::Telegram::toStringMaster() const {
-  std::ostringstream ostr;
-  if (masterState_ != SequenceState::seq_ok)
-    ostr << toStringMasterState();
-  else
-    ostr << master_.to_string();
-
-  return ostr.str();
+  return masterState_ != SequenceState::seq_ok ? toStringMasterState() : master_.to_string();
 }
 
 const std::string ebus::Telegram::toStringSlave() const {
-  std::ostringstream ostr;
-  if (slaveState_ != SequenceState::seq_ok &&
-      telegramType_ != TelegramType::broadcast) {
-    ostr << toStringSlaveState();
-  } else {
-    ostr << slave_.to_string();
-  }
-
-  return ostr.str();
+  return slaveState_ != SequenceState::seq_ok && telegramType_ != TelegramType::broadcast
+      ? toStringSlaveState() : slave_.to_string();
 }
 
 const std::string ebus::Telegram::toStringMasterState() const {
-  std::ostringstream ostr;
-  if (master_.size() > 0) ostr << "'" << master_.to_string() << "' ";
-
-  ostr << "master " << ebus::getSequenceStateText(masterState_);
-
-  return ostr.str();
+  std::string result;
+  if (master_.size() > 0) result = "'" + master_.to_string() + "' ";
+  return result + "master " + ebus::getSequenceStateText(masterState_);
 }
 
 const std::string ebus::Telegram::toStringSlaveState() const {
-  std::ostringstream ostr;
-  if (slave_.size() > 0) ostr << "'" << slave_.to_string() << "' ";
-
-  ostr << "slave " << getSequenceStateText(slaveState_);
-
-  return ostr.str();
+  std::string result;
+  if (slave_.size() > 0) result = "'" + slave_.to_string() + "' ";
+  return result + "slave " + getSequenceStateText(slaveState_);
 }
 
 ebus::SequenceState ebus::Telegram::checkMasterSequence(const Sequence& seq) {

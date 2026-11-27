@@ -1,21 +1,21 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.local.brink400",
-  "version": "0.3.11",
+  "version": "0.5.2",
   "compatibility": ">=12.0.1",
   "runtime": "nodejs",
   "platforms": [
     "local"
   ],
   "sdk": 3,
-  "brandColor": "#315C48",
+  "brandColor": "#E10000",
   "name": {
-    "en": "Brink Excellent Local",
-    "nl": "Brink Excellent Lokaal"
+    "en": "Brink",
+    "nl": "Brink"
   },
   "description": {
-    "en": "Local control and monitoring for secured Brink Excellent eBUS adapters.",
-    "nl": "Lokale bediening en meting via beveiligde Brink Excellent-eBUS-adapters."
+    "en": "Fresh air, controlled locally",
+    "nl": "Frisse lucht, lokaal geregeld"
   },
   "category": "climate",
   "tags": {
@@ -31,12 +31,17 @@
     ]
   },
   "images": {
-    "small": "/assets/images/small.png",
-    "large": "/assets/images/large.png",
-    "xlarge": "/assets/images/xlarge.png"
+    "small": "/assets/images/product-v2-small.png",
+    "large": "/assets/images/product-v2-large.png",
+    "xlarge": "/assets/images/product-v2-xlarge.png"
   },
   "author": {
-    "name": "Local"
+    "name": "Tuk67"
+  },
+  "source": "https://github.com/Tuk67/brink-local-ebus-homey",
+  "support": "https://github.com/Tuk67/brink-local-ebus-homey/issues",
+  "bugs": {
+    "url": "https://github.com/Tuk67/brink-local-ebus-homey/issues"
   },
   "flow": {
     "triggers": [
@@ -557,23 +562,33 @@
       },
       "images": {
         "small": "/drivers/brink400/assets/images/small.png",
-        "large": "/drivers/brink400/assets/images/large.png"
+        "large": "/drivers/brink400/assets/images/large.png",
+        "xlarge": "/drivers/brink400/assets/images/xlarge.png"
       },
       "icon": "/drivers/brink400/assets/icon.svg",
       "pair": [
         {
+          "id": "configure_adapter"
+        },
+        {
           "id": "list_devices",
           "template": "list_devices",
           "options": {
-            "singular": false
+            "singular": true
           },
           "navigation": {
-            "next": "add_devices"
+            "next": "add_devices",
+            "prev": "configure_adapter"
           }
         },
         {
           "id": "add_devices",
           "template": "add_devices"
+        }
+      ],
+      "repair": [
+        {
+          "id": "repair_adapter"
         }
       ],
       "id": "brink400",
@@ -1074,6 +1089,20 @@
       "setable": false,
       "uiComponent": "sensor",
       "decimals": 0
+    }
+  },
+  "discovery": {
+    "brink-adapters": {
+      "type": "mac",
+      "mac": {
+        "manufacturer": [
+          [
+            56,
+            68,
+            190
+          ]
+        ]
+      }
     }
   }
 }

@@ -15,7 +15,7 @@ class SemanticApiPolicyTests(unittest.TestCase):
         section = ini.split("[env:esp32-c3-brink-semantic]", 1)[1].split(
             "[env:esp32-c3-brink-semantic-300]", 1
         )[0]
-        self.assertIn("v8.0-brink-standalone.9-secure-semantic-api", section)
+        self.assertIn("v8.0-brink-standalone.11-onboard2", section)
         self.assertIn("-DBRINK_STANDALONE=1", section)
         self.assertIn("-DBRINK_READ_ONLY=1", section)
         self.assertIn("-DBRINK_SEMANTIC_API=1", section)
@@ -28,7 +28,7 @@ class SemanticApiPolicyTests(unittest.TestCase):
         section_300 = ini.split("[env:esp32-c3-brink-semantic-300]", 1)[1].split(
             "[env:esp32-c3-internal-ota]", 1
         )[0]
-        self.assertIn("secure-semantic-api-300", section_300)
+        self.assertIn("v8.0-brink-standalone.11-onboard2-300", section_300)
         self.assertIn("-DBRINK_TARGET_SLAVE=0x3c", section_300)
         self.assertIn("kTargetSlave == 0x3c || kTargetSlave == 0x7c", target)
         self.assertIn('kTargetSlaveHex = "3c"', target)
@@ -114,6 +114,19 @@ class SemanticApiPolicyTests(unittest.TestCase):
         self.assertIn('allowedWriteKey == "FanModeAlternative"', schedule)
         self.assertIn('allowedWriteKey == "OperationBypassValve"', schedule)
         self.assertIn("+ 2 * 1000", schedule)
+
+    def test_disconnect_preserves_hash_and_requires_authenticated_recovery(self):
+        auth = self.read("src/BrinkAuth.cpp")
+        disconnect = auth.split("esp_err_t BrinkAuth::handleDisconnect", 1)[1].split("esp_err_t BrinkAuth::handlePair", 1)[0]
+        self.assertEqual(disconnect.count("requireBearer(req, true)"), 2)
+        self.assertNotIn("clearCredential", disconnect)
+        self.assertNotIn("resetConfig", disconnect)
+        self.assertIn("storeDisconnected(true)", disconnect)
+        self.assertIn("storeDisconnected(false)", disconnect)
+        self.assertIn("if (!isPaired() && !isDisconnected())", auth)
+        self.assertIn("!allowDisconnected && isDisconnected()", auth)
+        pair = auth.split("esp_err_t BrinkAuth::handlePair", 1)[1]
+        self.assertLess(pair.index("if (isDisconnected())"), pair.index("storeHash"))
 
     def test_semantic_mutations_require_tofu_bearer_pairing(self):
         auth = self.read("src/BrinkAuth.cpp")

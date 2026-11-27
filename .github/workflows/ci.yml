@@ -14,6 +14,10 @@ jobs:
           python-version: '3.11'
       - name: Firmware policy tests
         run: python -m unittest discover -s test -p 'test_*.py'
+      - name: Legacy Wi-Fi parser bounds and migration input
+        run: |
+          g++ -std=c++17 -I include test/test_legacy_wifi.cpp -o /tmp/test-legacy-wifi
+          /tmp/test-legacy-wifi
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -45,3 +49,7 @@ jobs:
         run: pip install platformio==6.1.19
       - name: Build ${{ matrix.environment }}
         run: pio run -e ${{ matrix.environment }}
+      - name: Stock OTA size and chip compatibility
+        run: python homey-app/tools/check-stock-image.py .pio/build/${{ matrix.environment }}/firmware.bin
+      - name: Verify interrupt code placement
+        run: python homey-app/tools/check-ebus-isr-iram.py .pio/build/${{ matrix.environment }}/firmware.elf --objdump "$HOME/.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-objdump"

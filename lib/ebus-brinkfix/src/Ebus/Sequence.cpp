@@ -20,8 +20,6 @@
 #include "Sequence.hpp"
 
 #include <algorithm>
-#include <iomanip>
-#include <sstream>
 #include <utility>
 
 #include "Common.hpp"
@@ -131,16 +129,7 @@ void ebus::Sequence::reduce() {
 }
 
 const std::string ebus::Sequence::to_string() const {
-  if (sequence_.empty()) return {};
-
-  std::ostringstream ostr;
-  ostr << std::hex << std::setfill('0');
-
-  for (size_t i = 0; i < sequence_.size(); ++i)
-    ostr << std::nouppercase << std::setw(2)
-         << static_cast<unsigned>(sequence_[i]);
-
-  return ostr.str();
+  return ebus::to_string(sequence_);
 }
 
 const std::vector<uint8_t>& ebus::Sequence::to_vector() const {

@@ -367,7 +367,8 @@ void IRAM_ATTR ebus::BusFreeRtos::s_onFallingEdge(void* arg) {
   if (inst) inst->onFallingEdge();
 }
 
-void ebus::BusFreeRtos::onFallingEdge() {
+// Called by an ESP_INTR_FLAG_IRAM GPIO interrupt while the flash cache may be off.
+void IRAM_ATTR ebus::BusFreeRtos::onFallingEdge() {
   int64_t now = esp_timer_get_time();
   portENTER_CRITICAL_ISR(&timerMux_);
   bufferIndex_ = (bufferIndex_ + 1) % FALLING_EDGE_BUFFER_SIZE;

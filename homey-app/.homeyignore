@@ -1,0 +1,12 @@
+# Development-only files stay in source control, not on Homey.
+test/
+tools/
+README.md
+package-lock.json
+*.log
+coverage/
+
+# Legacy image URLs retained in source; v2 filenames avoid stale phone caches.
+assets/images/small.png
+assets/images/large.png
+assets/images/xlarge.png

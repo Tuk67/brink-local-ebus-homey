@@ -81,6 +81,10 @@ class BrinkClient {
     });
   }
 
+  getAdapterStatus() {
+    return this.request('GET', '/api/v1/status');
+  }
+
   getAuthStatus() {
     return this.request('GET', '/api/v1/brink/auth/status');
   }

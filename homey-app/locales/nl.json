@@ -1,0 +1,85 @@
+{
+  "pair": {
+    "title": "Koppel je ventilatietoestel",
+    "instructions": "Verbind de adapter met wifi, zoek hem hieronder en kies je ventilatietoestel. Homey controleert de verbinding en of Brink-firmware nodig is. Deze controle verandert geen ventilatie-instellingen.",
+    "model": "Ventilatietoestel",
+    "address": "IP-adres van de adapter",
+    "address_hint": "Gebruik het lokale IPv4-adres uit je router. Reserveer dit adres in je router zodat het gelijk blijft.",
+    "connect": "Controleer verbinding",
+    "errors": {
+      "invalid_address": "Vul een lokaal IPv4-adres in, zonder poortnummer of http://.",
+      "wrong_model": "De adapterfirmware past niet bij het gekozen Excellent-model. Controleer het toestel en de firmware.",
+      "already_added": "Deze adapter is al toegevoegd aan Homey.",
+      "invalid_adapter": "Deze adapter biedt niet de vereiste koppelinterface.",
+      "already_paired": "Deze adapter is al gekoppeld. Herstarten verwijdert die koppeling niet. Volg eerst de herstelinstructies om opnieuw te koppelen.",
+      "pairing_closed": "Het koppelvenster is gesloten. Herstart de ongekoppelde adapter en probeer het binnen vijf minuten opnieuw.",
+      "unreachable": "De adapter is niet bereikbaar. Controleer het IP-adres, de wifi-verbinding en de firmware.",
+      "configure_first": "Vul eerst het adapteradres in en controleer de verbinding."
+    }
+  },
+  "device": {
+    "identity": "De adapter past niet bij dit ventilatietoestel. Controleer het model en de firmware.",
+    "unavailable": "Ventilatiegegevens niet beschikbaar: __reason__",
+    "stale": "De adaptermetingen zijn te oud. Controleer de verbinding met het ventilatietoestel.",
+    "schema": "De adapter geeft een niet-ondersteund statusformaat terug.",
+    "busy": "Er loopt al een ventilatieopdracht.",
+    "command_failed": "De ventilatieopdracht eindigde met status: __state__.",
+    "command_timeout": "Het resultaat van de opdracht is onzeker. Controleer het toestel voordat je opnieuw probeert.",
+    "invalid_mode": "Kies een geldige ventilatiestand.",
+    "waiting_readings": "Wachten op de eerste temperatuurmeting van de adapter.",
+    "disconnected": "Bediening ontkoppeld. Kies Bediening herkoppelen om deze te herstellen.",
+    "invalid_connection": "Ongeldig verbindingsverzoek.",
+    "connection_unsupported": "Deze firmware ondersteunt ontkoppelen niet. Werk eerst de adapterfirmware bij.",
+    "connection_uncertain": "Verbindingswijziging niet bevestigd. Open Onderhoud opnieuw om de toestand te controleren."
+  },
+  "repair": {
+    "title": "Verbinding herstellen",
+    "instructions": "Is het IP-adres veranderd? Vul het nieuwe adres van dezelfde adapter in. Je apparaat, Flows en opgeslagen sleutel blijven behouden. Dit vervangt geen verloren sleutel en koppelt geen andere adapter.",
+    "save": "Controleer en herstel",
+    "errors": {
+      "invalid_address": "Vul een lokaal IPv4-adres in, zonder poortnummer of http://.",
+      "wrong_model": "De adapterfirmware past niet bij het gekozen Excellent-model. Controleer het toestel en de firmware.",
+      "invalid_adapter": "Deze adapter biedt niet de vereiste koppelinterface.",
+      "identity_missing": "De adapteridentiteit is nog niet vastgelegd. Maak de adapter eerst bereikbaar op het oorspronkelijke adres.",
+      "identity_mismatch": "Dit is een andere adapter. Het adres is niet gewijzigd.",
+      "credential_missing": "De adapter is niet meer gekoppeld. Adresherstel kan de verloren koppeling niet herstellen.",
+      "failed": "Herstellen is niet gelukt. Controleer het adres en de verbinding en wacht tot een lopende opdracht klaar is."
+    },
+    "success": "Verbinding gecontroleerd",
+    "done": "Gereed",
+    "connection_help": "Ontkoppelen blokkeert bediening en bewaart je netwerkinstellingen, Homey-apparaat en Flows. Alleen deze opgeslagen koppeling kan opnieuw verbinden. Dit is geen fabrieksreset of koppeling aan een andere Homey.",
+    "disconnect": "Bediening ontkoppelen",
+    "reconnect": "Bediening herkoppelen",
+    "disconnect_confirm": "Bediening ontkoppelen? Je opgeslagen koppeling blijft bewaard zodat je hier weer kunt verbinden.",
+    "disconnected": "Bediening ontkoppeld. Kies Bediening herkoppelen om deze te herstellen.",
+    "reconnected": "Bediening hersteld."
+  },
+  "install": {
+    "discover": "Zoek adapters",
+    "select": "Kies een gevonden adapter",
+    "none": "Nog geen geschikte adapter gevonden. Probeer opnieuw.",
+    "stock": "Standaard eBUS-adapter",
+    "introduction": "Homey controleert of je adapter geschikt is voor installatie. Automatische firmware-installatie is momenteel beschikbaar voor Excellent 400. Vul hieronder het adapterwachtwoord in.",
+    "password": "Adapterwachtwoord",
+    "prepare": "Controleer installatie",
+    "confirmation": "Homey vervangt de adapterfirmware voor het gekozen ventilatietoestel. De wifi-instellingen blijven behouden. Laat de voeding aangesloten en sluit dit scherm niet tijdens de upload. Controleer het model en de adapter hieronder voordat je installeert.",
+    "install": "Installeer Brink-firmware",
+    "check": "Controleer installatie en ga verder",
+    "states": {
+      "upload_started": "De firmware wordt verstuurd. Laat de adapter aangesloten.",
+      "waiting_for_restart": "De upload is ontvangen. Wacht ongeveer een minuut en controleer daarna de installatie.",
+      "outcome_unknown": "De upload kon niet worden bevestigd. Wacht een minuut en controleer de installatie. Er wordt niet opnieuw ge?pload.",
+      "verification_pending": "De juiste firmware en adapter zijn nog niet bevestigd. Controleer voeding en netwerk en probeer de controle opnieuw. Installeer niet opnieuw.",
+      "ready_to_pair": "De firmware is bevestigd. Homey bereidt de koppeling voor."
+    },
+    "errors": {
+      "firmware_unavailable": "Automatische installatie is voor dit model nog niet vrijgegeven.",
+      "adapter_password_invalid": "Het adapterwachtwoord is onjuist.",
+      "already_added": "Deze adapter is al toegevoegd aan Homey.",
+      "installation_pending": "Er is al een installatie gestart. Gebruik de installatiecontrole.",
+      "confirmation_required": "Controleer de installatie opnieuw voordat je bevestigt.",
+      "identity_missing": "Homey kan de adapteridentiteit nog niet bevestigen. Zoek opnieuw naar adapters op hetzelfde lokale netwerk.",
+      "failed": "De installatiecontrole is mislukt. Controleer adres, model, standaardfirmware en adapterwachtwoord."
+    }
+  }
+}

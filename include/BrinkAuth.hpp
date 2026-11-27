@@ -6,12 +6,15 @@
 class BrinkAuth {
  public:
   void begin();
-  bool requireBearer(httpd_req_t* req) const;
+  bool requireBearer(httpd_req_t* req, bool allowDisconnected = false) const;
+  bool isDisconnected() const;
   bool isPaired() const;
   bool clearCredential() const;
 
   esp_err_t handleStatus(httpd_req_t* req) const;
   esp_err_t handlePair(httpd_req_t* req) const;
+  esp_err_t handleDisconnect(httpd_req_t* req) const;
+  esp_err_t handleReconnect(httpd_req_t* req) const;
 
  private:
   mutable bool initialPairingAvailable_ = false;

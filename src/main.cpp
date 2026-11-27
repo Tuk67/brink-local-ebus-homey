@@ -7,6 +7,7 @@
 #include <esp_flash.h>
 #include <esp_idf_version.h>
 #include <esp_mac.h>
+#include <esp_ota_ops.h>
 #include <esp_private/esp_clk.h>
 #include <esp_system.h>
 #include <esp_timer.h>
@@ -544,6 +545,8 @@ extern "C" void app_main(void) {
 
   disableTX();
 
+  configManager.migrateLegacyWifi();
+
 #if defined(PWM_PIN)
   initPwm();
 #endif
@@ -684,5 +687,15 @@ extern "C" void app_main(void) {
     logger.error("Failed to start client runtime");
   }
 #endif
+  // A retained stock bootloader may enforce rollback even when our build does
+  // not. Confirm only after the application has completed its startup path.
+  esp_ota_img_states_t imageState;
+  if (GetHttpServer() != nullptr &&
+      !configManager.readString("wifiSsid", "").empty() &&
+      esp_ota_get_state_partition(esp_ota_get_running_partition(), &imageState) == ESP_OK &&
+      imageState == ESP_OTA_IMG_PENDING_VERIFY) {
+    if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK)
+      logger.error("OTA boot confirmation failed");
+  }
   vTaskDelete(nullptr);
 }

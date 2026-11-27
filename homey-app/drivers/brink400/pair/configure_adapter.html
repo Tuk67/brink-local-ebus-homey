@@ -1,0 +1,147 @@
+<style>
+  /* Homey button/select styles override the browser's default hidden rule. */
+  body [hidden] { display: none !important; }
+</style>
+<form class="homey-form" id="adapter-form">
+  <p class="homey-paragraph" data-i18n="pair.instructions"></p>
+  <button type="button" id="discover" class="homey-button-secondary-full" data-i18n="install.discover"></button>
+  <select class="homey-form-select" id="discovered" aria-label="Adapters" hidden></select>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="family" data-i18n="pair.model"></label>
+    <select class="homey-form-select" id="family">
+      <option value="Excellent300">Excellent 300</option>
+      <option value="Excellent400">Excellent 400</option>
+    </select>
+  </div>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="host" data-i18n="pair.address"></label>
+    <input class="homey-form-input" id="host" type="text" inputmode="decimal" required autocomplete="off">
+  </div>
+  <p class="homey-paragraph" data-i18n="pair.address_hint"></p>
+  <p id="error" role="alert" class="homey-paragraph"></p>
+  <button type="submit" id="connect" class="homey-button-primary-full" data-i18n="pair.connect"></button>
+</form>
+<section id="installation" hidden>
+  <p class="homey-paragraph" data-i18n="install.introduction"></p>
+  <label class="homey-form-label" for="password" data-i18n="install.password"></label>
+  <input class="homey-form-input" id="password" type="password" autocomplete="off" maxlength="128">
+  <button type="button" id="prepare" class="homey-button-secondary-full" data-i18n="install.prepare"></button>
+  <div id="confirmation" hidden>
+    <p class="homey-paragraph" data-i18n="install.confirmation"></p>
+    <p id="release" class="homey-paragraph"></p>
+    <button type="button" id="install" class="homey-button-primary-full" data-i18n="install.install"></button>
+  </div>
+</section>
+<p id="progress" class="homey-paragraph" role="status" aria-live="polite"></p>
+<button type="button" id="check-installation" class="homey-button-secondary-full" data-i18n="install.check" hidden></button>
+<script>
+  Homey.setTitle(Homey.__('pair.title'));
+  const element = id => document.getElementById(id);
+  const input = () => ({host: element('host').value.trim(), family: element('family').value});
+  let prepared = null;
+  let checking = false;
+  function resetPreview() { prepared = null; element('confirmation').hidden = true; }
+  element('host').addEventListener('input', resetPreview);
+  element('family').addEventListener('change', resetPreview);
+  element('password').addEventListener('input', resetPreview);
+  function showError(error) { element('error').textContent = error.message || String(error); }
+  async function showState(state) {
+    element('installation').hidden = true;
+    element('check-installation').hidden = false;
+    element('progress').textContent = Homey.__(`install.states.${state.phase}`);
+    if (state.phase === 'ready_to_pair') {
+      await Homey.emit('configure_adapter', {host: state.host, family: state.family});
+      await Homey.showView('list_devices');
+    }
+  }
+  element('check-installation').addEventListener('click', async () => {
+    if (checking) return;
+    checking = true; element('check-installation').disabled = true;
+    try {
+      const state = await Homey.emit('firmware_state', input());
+      if (state) await showState(state);
+    } catch (error) { showError(error); }
+    finally { checking = false; element('check-installation').disabled = false; }
+  });
+  element('discover').addEventListener('click', async () => {
+    element('discover').disabled = true; element('error').textContent = '';
+    try {
+      const found = await Homey.emit('discover_adapters');
+      const select = element('discovered'); select.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.textContent = Homey.__(found.length ? 'install.select' : 'install.none');
+      placeholder.value = ''; select.append(placeholder);
+      for (const adapter of found) {
+        const option = document.createElement('option');
+        option.value = adapter.host;
+        option.textContent = `${adapter.family || Homey.__('install.stock')} — ${adapter.host}`;
+        option.dataset.family = adapter.family || ''; option.dataset.kind = adapter.kind;
+        select.append(option);
+      }
+      select.hidden = false;
+    } catch (error) { showError(error); }
+    finally { element('discover').disabled = false; }
+  });
+  element('discovered').addEventListener('change', () => {
+    const selected = element('discovered').selectedOptions[0];
+    if (!selected.value) return;
+    element('host').value = selected.value;
+    if (selected.dataset.family) element('family').value = selected.dataset.family;
+    resetPreview(); element('installation').hidden = selected.dataset.kind !== 'stock';
+  });
+  element('prepare').addEventListener('click', async () => {
+    element('prepare').disabled = true; element('error').textContent = ''; resetPreview();
+    try {
+      prepared = await Homey.emit('firmware_prepare', {...input(), password: element('password').value});
+      element('release').textContent = `${prepared.family} — ${prepared.version} — ${prepared.mac}`;
+      element('confirmation').hidden = false;
+    } catch (error) { showError(error); }
+    finally { element('prepare').disabled = false; }
+  });
+  element('install').addEventListener('click', async () => {
+    if (!prepared) return;
+    element('install').disabled = true; element('connect').disabled = true;
+    element('prepare').disabled = true; element('host').disabled = true; element('family').disabled = true;
+    element('discover').disabled = true; element('discovered').disabled = true;
+    element('progress').textContent = Homey.__('install.states.upload_started');
+    try {
+      const state = await Homey.emit('firmware_install', {...input(), password: element('password').value, sha256: prepared.sha256});
+      await showState(state);
+    } catch (error) {
+      showError(error); element('check-installation').hidden = false;
+      try {
+        const state = await Homey.emit('firmware_state', input());
+        if (state) await showState(state);
+        else {
+          // Nothing was sent: permit a fresh check after correcting input.
+          for (const id of ['install', 'connect', 'prepare', 'host', 'family', 'discover', 'discovered'])
+            element(id).disabled = false;
+          element('progress').textContent = '';
+          element('check-installation').hidden = true;
+        }
+      } catch (_) { /* Uncertain state stays locked; never resend automatically. */ }
+    }
+    finally { element('password').value = ''; resetPreview(); }
+  });
+  document.getElementById('adapter-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = document.getElementById('connect');
+    const error = document.getElementById('error');
+    button.disabled = true;
+    error.textContent = '';
+    try {
+      await Homey.emit('configure_adapter', {
+        host: document.getElementById('host').value,
+        family: document.getElementById('family').value,
+      });
+      await Homey.showView('list_devices');
+    } catch (failure) {
+      error.textContent = failure.message || String(failure);
+      try {
+        const state = await Homey.emit('firmware_state', input());
+        if (state) await showState(state);
+        else element('installation').hidden = false;
+      } catch (_) { /* Keep the original connection error. */ }
+    } finally { button.disabled = false; }
+  });
+</script>

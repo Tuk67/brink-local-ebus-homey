@@ -3,6 +3,7 @@
 const Homey = require('homey');
 const { BrinkClient } = require('../../lib/BrinkClient');
 const { targetForHost } = require('./targets');
+const { storedTarget, inspectAdapter, checkRepair } = require('../../lib/pairing');
 
 // Eight fast values rotate every ten seconds. A single deliberately
 // non-retried bus collision can therefore postpone one value by another full
@@ -44,6 +45,10 @@ const DEVICE_CAPABILITIES = [
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 module.exports = class Brink400Device extends Homey.Device {
+  message(key, values) {
+    return this.homey.__(`device.${key}`, values);
+  }
+
   async onInit() {
     this.stopped = false;
     this.writeInProgress = false;
@@ -51,18 +56,24 @@ module.exports = class Brink400Device extends Homey.Device {
     this.flowRefreshTimer = null;
     this.flowRefreshGeneration = 0;
     const host = this.getStoreValue('host');
-    this.target = targetForHost(host);
+    this.log('Identity migration', JSON.stringify({ storedFamily: Boolean(this.getStoreValue('targetFamily')), storedMac: Boolean(this.getStoreValue('adapterMac')), version: this.getStoreValue('pairingVersion') || 0 }));
+    this.target = storedTarget(this, targetForHost(host));
     if (!this.target || this.getData().id !== this.target.id) {
-      throw new Error('Onverwachte Brink-adapteridentiteit; 300/400-doel komt niet overeen.');
+      throw new Error(this.message('identity'));
     }
     const token = this.getStoreValue('token');
     this.client = new BrinkClient({ host, token });
 
     if (this.getStoreValue('needsPairing')) {
+      // Recheck identity immediately before the only pairing POST.
+      await this.ensureAdapterIdentity();
       await this.client.pair(token);
       await this.setStoreValue('needsPairing', false);
     }
 
+    // Bind legacy devices at their previously trusted endpoint. No credential is sent.
+    await this.ensureAdapterIdentity().catch(this.error);
+    await this.getConnectionState().catch(this.error);
     await this.migrateDisplayCapabilities();
 
     await this.poll().catch(this.error);
@@ -80,6 +91,96 @@ module.exports = class Brink400Device extends Homey.Device {
       this.setBypassHysteresis(value));
 
     this.schedulePoll();
+  }
+
+  async ensureAdapterIdentity(client = this.client) {
+    const mac = await inspectAdapter(client, this.target.family);
+    const saved = this.getStoreValue('adapterMac') || this.target.expectedMac;
+    if (saved && saved !== mac) throw new Error(this.message('identity'));
+    if (!this.getStoreValue('adapterMac')) await this.setStoreValue('adapterMac', mac);
+    return mac;
+  }
+
+  async getConnectionState() {
+    await this.ensureAdapterIdentity();
+    const auth = await this.client.getAuthStatus();
+    if (!auth || typeof auth.paired !== 'boolean' ||
+        (auth.reconnect_supported === true && (typeof auth.disconnected !== 'boolean' || auth.disconnected === auth.paired))) {
+      throw new Error(this.message('connection_uncertain'));
+    }
+    this.reconnectSupported = auth.reconnect_supported === true;
+    this.connectionDisconnected = auth.disconnected === true;
+    return { supported: this.reconnectSupported, disconnected: this.connectionDisconnected };
+  }
+
+  async setConnectionEnabled(enabled) {
+    if (typeof enabled !== 'boolean') throw new Error(this.message('invalid_connection'));
+    if (this.writeInProgress || this.repairInProgress || this.pollInProgress) throw new Error(this.message('busy'));
+    this.repairInProgress = true;
+    try {
+      const state = await this.getConnectionState(); // verifies MAC before any credential is sent
+      if (!state.supported) throw new Error(this.message('connection_unsupported'));
+      if (state.disconnected === enabled) {
+        let writeError;
+        try {
+          await this.client.post(enabled ? '/api/v1/brink/reconnect' : '/api/v1/brink/disconnect', {});
+        } catch (error) { writeError = error; }
+        // A lost response is resolved by a read, never by repeating the mutation.
+        const result = await this.getConnectionState();
+        if (result.disconnected === enabled) throw writeError || new Error(this.message('connection_uncertain'));
+      }
+      if (enabled) {
+        try {
+          const status = await this.client.getStatus();
+          this.validateSchema(status);
+          await this.applyStatus(status);
+          this.validateStatus(status);
+          await this.setAvailable();
+        } catch (error) {
+          // Authentication recovery succeeded; measurements may still be warming up.
+          await this.setUnavailable(this.message('unavailable', { reason: error.message }));
+        }
+      } else {
+        this.cancelFlowRefresh();
+        await this.setUnavailable(this.message('disconnected'));
+      }
+      return { disconnected: !enabled };
+    } finally { this.repairInProgress = false; }
+  }
+
+  async repairAddress(host) {
+    if (this.writeInProgress || this.repairInProgress || this.pollInProgress) throw new Error(this.message('busy'));
+    this.repairInProgress = true;
+    const previousClient = this.client;
+    const previousHost = this.getStoreValue('host');
+    try {
+      const {host: checkedHost, disconnected} = await checkRepair({
+        host, family: this.target.family, expectedMac: this.getStoreValue('adapterMac'),
+        createClient: address => new BrinkClient({host: address}),
+      });
+      const candidate = new BrinkClient({host: checkedHost, token: this.getStoreValue('token')});
+      const status = await candidate.getStatus();
+      this.validateSchema(status);
+      this.validateStatus(status);
+      // Only one persistent address value changes. Token, ID and capabilities stay intact.
+      await this.setStoreValue('host', checkedHost);
+      this.client = candidate;
+      this.target.host = checkedHost;
+      try {
+        await this.applyStatus(status);
+        this.connectionDisconnected = disconnected;
+        if (disconnected) await this.setUnavailable(this.message('disconnected'));
+        else await this.setAvailable();
+      } catch (error) {
+        await this.setStoreValue('host', previousHost);
+        this.client = previousClient;
+        this.target.host = previousHost;
+        throw error;
+      }
+      return true;
+    } finally {
+      this.repairInProgress = false;
+    }
   }
 
   async migrateDisplayCapabilities() {
@@ -119,36 +220,45 @@ module.exports = class Brink400Device extends Homey.Device {
   }
 
   async poll() {
+    if (this.repairInProgress || this.pollInProgress) return;
+    this.pollInProgress = true;
     try {
+      if (this.reconnectSupported) await this.getConnectionState();
+      if (this.connectionDisconnected) throw new Error(this.message('disconnected'));
       const status = await this.client.getStatus();
       this.validateSchema(status);
       await this.applyStatus(status);
       this.validateStatus(status);
       await this.setAvailable();
     } catch (error) {
-      await this.setUnavailable(`Brink400 niet bereikbaar: ${error.message}`);
+      await this.setUnavailable(this.message('unavailable', { reason: error.message }));
       throw error;
+    } finally {
+      this.pollInProgress = false;
     }
   }
 
   validateStatus(status) {
+    if (!Number.isFinite(status.outside_temperature_c)) {
+      throw new Error(this.message('waiting_readings'));
+    }
     for (const key of ['fan_mode_age_ms', 'bypass_status_age_ms', 'outside_temperature_age_ms']) {
       if (!Number.isFinite(status[key]) || status[key] > FAST_MAX_AGE_MS) {
-        throw new Error(`${key} is te oud`);
+        throw new Error(this.message('stale'));
       }
     }
   }
 
   validateSchema(status) {
-    if (!status || status.schema_version !== 1) throw new Error('onbekend statuscache-schema');
+    if (!status || status.schema_version !== 1) throw new Error(this.message('schema'));
     if (status.target_slave && status.target_slave !== this.target.slave) {
-      throw new Error(`verkeerd eBUS-doel ${status.target_slave}; verwacht ${this.target.slave}`);
+      throw new Error(this.message('identity'));
     }
     if (status.target_family && status.target_family !== this.target.family) {
-      throw new Error(`verkeerde toestelfamilie ${status.target_family}`);
+      throw new Error(this.message('identity'));
     }
     if (status.device_model && !status.device_model.startsWith(this.target.family)) {
-      throw new Error(`uitgelezen model ${status.device_model} past niet bij ${this.target.family}`);
+      throw new Error(this.message('identity'));
     }
   }
 
@@ -172,7 +282,7 @@ module.exports = class Brink400Device extends Homey.Device {
       this.setValue('brink_bypass_status', validBypass ? bypass : null),
       this.setValue('brink_bypass_open', validBypass ? bypass === 'open' : null),
       this.setValue('measure_temperature.inside', status.inside_temperature_c),
-      this.setValue('measure_temperature.outside', status.outside_temperature_c),
+      this.setValue('measure_temperature.outside', Number.isFinite(status.outside_temperature_c) ? status.outside_temperature_c : null),
       this.setValue('brink_actual_inlet_flow', status.actual_inlet_flow_m3h),
       this.setValue('brink_actual_exhaust_flow', status.actual_exhaust_flow_m3h),
       this.setValue('alarm_filter', status.filter_dirty == null ? null : Boolean(status.filter_dirty)),
@@ -198,16 +308,19 @@ module.exports = class Brink400Device extends Homey.Device {
       await this.driver.fanModeChangedTrigger.trigger(this, { mode }, {});
       if (!this.writeInProgress) this.scheduleFlowRefresh();
     }
-    if (previousOutside !== null && previousOutside !== status.outside_temperature_c) {
+    if (Number.isFinite(previousOutside) && Number.isFinite(status.outside_temperature_c) &&
+        previousOutside !== status.outside_temperature_c) {
       await this.driver.outsideTemperatureChangedTrigger.trigger(
         this, { temperature: status.outside_temperature_c }, {});
     }
   }
 
   async runWrite(path, body, expectedStatus, confirmedValue) {
-    if (this.writeInProgress) throw new Error('Er loopt al een Brink400-opdracht.');
+    if (this.connectionDisconnected) throw new Error(this.message('disconnected'));
+    if (this.writeInProgress || this.repairInProgress) throw new Error(this.message('busy'));
     this.writeInProgress = true;
     try {
+      await this.ensureAdapterIdentity();
       await this.client.post(path, body); // exactly one POST attempt
       const deadline = Date.now() + COMMAND_TIMEOUT_MS;
       while (Date.now() < deadline) {
@@ -221,10 +334,10 @@ module.exports = class Brink400Device extends Homey.Device {
           return command;
         }
         if (command && ['bus-request-failed', 'send-rejected', 'send-failed', 'timed-out'].includes(command.state)) {
-          throw new Error(`Brink400-opdracht eindigde als ${command.state}`);
+          throw new Error(this.message('command_failed', { state: command.state }));
         }
       }
-      throw new Error('Geen definitief Brink400-opdrachtresultaat binnen 5 seconden.');
+      throw new Error(this.message('command_timeout'));
     } finally {
       this.writeInProgress = false;
     }
@@ -254,8 +367,9 @@ module.exports = class Brink400Device extends Homey.Device {
   }
 
   setFanMode(mode) {
-    if (!FAN_MODES.has(mode)) throw new Error('Ongeldige ventilatiestand.');
-    if (this.writeInProgress) throw new Error('Er loopt al een Brink400-opdracht.');
+    if (!FAN_MODES.has(mode)) throw new Error(this.message('invalid_mode'));
+    if (this.connectionDisconnected) throw new Error(this.message('disconnected'));
+    if (this.writeInProgress || this.repairInProgress) throw new Error(this.message('busy'));
     if (this.getCapabilityValue('brink_fan_mode') === mode) return Promise.resolve();
     return this.runWrite('/api/v1/brink/mode', { mode },
       (status) => String(status.fan_mode || '').toLowerCase() === mode,

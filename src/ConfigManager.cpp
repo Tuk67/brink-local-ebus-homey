@@ -1,5 +1,6 @@
 #include "ConfigManager.hpp"
 #include "BrinkAuth.hpp"
+#include "LegacyWifi.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -24,11 +25,7 @@ bool ensureNvsReady() {
   if (nvsReady) return true;
 
   esp_err_t err = nvs_flash_init();
-  if (err == ESP_ERR_NVS_NO_FREE_PAGES ||
-      err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    nvs_flash_erase();
-    err = nvs_flash_init();
-  }
+  // Never erase stored Wi-Fi or pairing credentials to recover an init error.
   if (err != ESP_OK) return false;
 
   nvsReady = true;
@@ -231,6 +228,62 @@ bool ConfigManager::writeString(const char* key, const std::string& value) {
   return commitErr == ESP_OK;
 }
 
+bool ConfigManager::migrateLegacyWifi() {
+  if (!ensureNvsReady()) return false;
+  nvs_handle_t target = 0;
+  if (nvs_open(kNvsNamespace, NVS_READWRITE, &target) != ESP_OK) return false;
+  uint8_t skip = 0;
+  size_t length = 0;
+  const auto existing = nvs_get_str(target, "wifiSsid", nullptr, &length);
+  const auto marker = nvs_get_u8(target, "legacyWifiSkip", &skip);
+  if (existing == ESP_OK || (marker == ESP_OK && skip)) {
+    nvs_close(target);
+    return true;
+  }
+  if (existing != ESP_ERR_NVS_NOT_FOUND ||
+      (marker != ESP_OK && marker != ESP_ERR_NVS_NOT_FOUND)) {
+    nvs_close(target);
+    return false;
+  }
+  nvs_handle_t legacy = 0;
+  if (nvs_open("eeprom", NVS_READONLY, &legacy) != ESP_OK) {
+    nvs_close(target);
+    return false;
+  }
+  size_t size = 0;
+  auto err = nvs_get_blob(legacy, "eeprom", nullptr, &size);
+  std::vector<unsigned char> data;
+  if (err == ESP_OK && size >= 136 && size <= 4096) {
+    data.resize(size);
+    err = nvs_get_blob(legacy, "eeprom", data.data(), &size);
+  }
+  nvs_close(legacy);
+  brink::LegacyWifi settings;
+  if (err != ESP_OK || !brink::decodeLegacyWifi(data.data(), data.size(), settings)) {
+    nvs_close(target);
+    return false;
+  }
+  // Read the old signal calibration before creating its differently named key.
+  uint32_t pwm = 130;
+  const auto pwmErr = nvs_get_u32(target, "pwm_value", &pwm);
+  if ((pwmErr != ESP_OK && pwmErr != ESP_ERR_NVS_NOT_FOUND) || pwm < 1 || pwm > 255) {
+    nvs_close(target);
+    return false;
+  }
+  // SSID is written last: after a power interruption, repeat the import until
+  // all preceding values are present. Never copy credentials into logs.
+  err = nvs_set_str(target, "wifiPassword", settings.password.c_str());
+  if (err == ESP_OK && !settings.hostname.empty())
+    err = nvs_set_str(target, "thingName", settings.hostname.c_str());
+  if (err == ESP_OK && !settings.apPassword.empty())
+    err = nvs_set_str(target, "apModePassword", settings.apPassword.c_str());
+  if (err == ESP_OK) err = nvs_set_i32(target, "pwmValue", static_cast<int32_t>(pwm));
+  if (err == ESP_OK) err = nvs_set_str(target, "wifiSsid", settings.ssid.c_str());
+  if (err == ESP_OK) err = nvs_commit(target);
+  nvs_close(target);
+  return err == ESP_OK;
+}
+
 void ConfigManager::resetConfig() {
   if (!ensureNvsReady()) return;
 
@@ -240,6 +293,8 @@ void ConfigManager::resetConfig() {
 
   const esp_err_t eraseErr = nvs_erase_all(handle);
   if (eraseErr == ESP_OK) {
+    // An explicit user reset must not silently restore the old Wi-Fi settings.
+    nvs_set_u8(handle, "legacyWifiSkip", 1);
     nvs_commit(handle);
   }
 

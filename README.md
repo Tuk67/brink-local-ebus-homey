@@ -1,5 +1,13 @@
 # Local Brink eBUS adapter and Homey integration
 
+Installation: [user guide](docs/HOMEY_INSTALLATION.md).
+Current release candidate: **Homey 0.5.2**, with guided stock-firmware installation
+for Excellent400 and support for already configured Excellent300 adapters.
+See [release notes and limitations](docs/RELEASE_HOMEY_0.5.2.md).
+App Store certification has not yet been completed.
+
+
+
 Community preview for fully local control and monitoring of Brink Excellent ventilation
 units using the ESP32-C3 Wi-Fi eBUS adapter. No Brink Home eModule, cloud service,
 Home Assistant or separate `ebusd` process is required.
@@ -12,11 +20,12 @@ The current implementation has been tested on:
   [`esp-arduino-ebus`](https://github.com/danielkucera/esp-arduino-ebus)
 - Homey Pro with Apps SDK v3
 
-The current tested combination is firmware
-`v8.0-brink-standalone.9-secure-semantic-api` and Homey app `0.3.11`.
-Both Excellent models have been running in a real installation. This remains a
-developer/community release rather than a Homey App Store package: pairing uses
-an explicit target list that must be configured before installing the app.
+Both Excellent models have been tested in a real installation. The stock
+v7.1.1-to-compact-firmware migration, retained Wi-Fi configuration and subsequent
+power-cycle persistence have been demonstrated on Excellent400. First-time installation and new-device pairing through the phone UI passed on
+27 November using a separate private test app and the existing 400 adapter.
+The original production device and Flows were preserved; see the
+[release notes](docs/RELEASE_HOMEY_0.5.2.md).
 
 ## What is new in the current release
 
@@ -67,11 +76,10 @@ retried. See [docs/semantic-api.md](docs/semantic-api.md).
 
 ## Homey development setup
 
-1. Copy or edit `homey-app/drivers/brink400/targets.js` and replace the reserved
-   example addresses and IDs with the adapters in the test installation.
+1. Reserve the adapter IPv4 address in your router. No source-code edits are needed.
 2. Flash the matching 300 or 400 firmware image.
 3. Reboot the adapter to open its five-minute initial pairing window.
-4. Install and pair the development app.
+4. Install the development app and enter the model and IP address when adding a device.
 
 ```bash
 cd homey-app
@@ -115,9 +123,9 @@ modified eBUS library originated from
 [`yuhu-/ebus`](https://github.com/yuhu-/ebus) and is included under GPLv3 in
 `lib/ebus-brinkfix/LICENSE`.
 
-The upstream firmware repository currently does not contain a root license
-file. This repository therefore does not claim a new blanket license over that
-code. See [NOTICE.md](NOTICE.md) before redistributing firmware binaries.
+Upstream added GPLv3 text and GPL-3.0-or-later source headers in November 2026.
+The license text and provenance are included in [NOTICE.md](NOTICE.md). Firmware
+binary releases are accompanied by the corresponding source and build settings.
 
 Brink is a trademark of its respective owner. This is an independent community
 project and is not affiliated with Brink Climate Systems.

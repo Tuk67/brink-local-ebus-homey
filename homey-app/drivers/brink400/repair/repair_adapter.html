@@ -1,0 +1,69 @@
+<form class="homey-form" id="repair-form">
+  <p class="homey-paragraph" data-i18n="repair.instructions"></p>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="host" data-i18n="pair.address"></label>
+    <input class="homey-form-input" id="host" type="text" inputmode="decimal" required autocomplete="off">
+  </div>
+  <p class="homey-paragraph" id="error" role="alert"></p>
+  <button class="homey-button-primary-full" id="save" type="submit" data-i18n="repair.save"></button>
+</form>
+<div id="repair-success" hidden>
+  <p class="homey-paragraph" role="status" data-i18n="repair.success"></p>
+  <button class="homey-button-primary-full" id="done" type="button" data-i18n="repair.done"></button>
+  <p class="homey-paragraph" id="done-error" role="alert"></p>
+</div>
+<div id="connection-maintenance" hidden>
+  <p class="homey-paragraph" data-i18n="repair.connection_help"></p>
+  <button class="homey-button-primary-full" id="connection-action" type="button"></button>
+  <p class="homey-paragraph" id="connection-message" role="status"></p>
+</div>
+<script>
+Homey.setTitle(Homey.__('repair.title'));
+Homey.emit('repair_details').then(details => {document.getElementById('host').value = details.host;})
+  .catch(error => {document.getElementById('error').textContent = error.message;});
+document.getElementById('repair-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = document.getElementById('save');
+  button.disabled = true;
+  document.getElementById('error').textContent = '';
+  try {
+    await Homey.emit('repair_address', {host: document.getElementById('host').value.trim()});
+    document.getElementById('connection-maintenance').hidden = true;
+    document.getElementById('repair-form').hidden = true;
+    document.getElementById('repair-success').hidden = false;
+    document.getElementById('done').focus();
+  } catch (error) { document.getElementById('error').textContent = error.message || String(error); }
+  finally {button.disabled = false;}
+});
+document.getElementById('done').addEventListener('click', async () => {
+  const button = document.getElementById('done');
+  button.disabled = true;
+  document.getElementById('done-error').textContent = '';
+  try { await Homey.done(); }
+  catch (error) {
+    document.getElementById('done-error').textContent = error.message || String(error);
+    button.disabled = false;
+  }
+});
+let disconnected = false;
+Homey.emit('connection_state').then(state => {
+  if (!state.supported) return;
+  disconnected = state.disconnected;
+  document.getElementById('connection-maintenance').hidden = false;
+  document.getElementById('connection-action').textContent = Homey.__(disconnected ? 'repair.reconnect' : 'repair.disconnect');
+}).catch(() => {}); // Address repair must remain usable if the old address is unreachable.
+document.getElementById('connection-action').addEventListener('click', async () => {
+  const button = document.getElementById('connection-action');
+  button.disabled = true;
+  const message = document.getElementById('connection-message');
+  message.textContent = '';
+  try {
+    if (!disconnected && !await Homey.confirm(Homey.__('repair.disconnect_confirm'))) return;
+    const result = await Homey.emit('connection_enabled', {enabled: disconnected});
+    disconnected = result.disconnected;
+    message.textContent = Homey.__(disconnected ? 'repair.disconnected' : 'repair.reconnected');
+    button.textContent = Homey.__(disconnected ? 'repair.reconnect' : 'repair.disconnect');
+  } catch (error) { message.textContent = error.message || String(error); }
+  finally { button.disabled = false; }
+});
+</script>

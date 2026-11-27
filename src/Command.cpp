@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
-#include <regex>
+#include "HexBytes.hpp"
 
 const uint32_t& Command::getLast() const { return last; }
 
@@ -333,8 +333,7 @@ const std::string Command::isFieldValid(const cJSON* doc,
         return "Invalid type for field: " + field;
       const std::string hexStr = v->valuestring;
       if (!hexStr.empty()) {
-        std::regex hexRegex(R"(^([0-9A-Fa-f]{2})+$)");
-        if (!std::regex_match(hexStr, hexRegex))
+        if (!isHexBytes(hexStr))
           return "Invalid hex string for field: " + field;
       }
     } break;

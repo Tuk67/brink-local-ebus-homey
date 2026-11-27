@@ -1,0 +1,21 @@
+{
+  "sourceUrl": "https://www.brinkclimatesystems.nl/documenten/installation-regulations-brink-air-control-614884.pdf",
+  "sourceSha256": "1d1c9316f758a600401afd8ecc328167cd0bd115520f6b16b4aa239f56660665",
+  "page": 70,
+  "drawingIndexes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "bounds": [
+    42.52939987182617,
+    658.7719116210938,
+    177.03179931640625,
+    712.4179077148438
+  ],
+  "referenceJpgSha256": "8c5797a3c0d14174a35504acace12e4e6ed8944e8c505d9e8fa73dd0d3fdfca3",
+  "processing": "Extract original vector paths; omit separate slogan; uniform scale and center on transparent 960x960 canvas; monochrome black for Homey."
+}

@@ -1,9 +1,11 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const Homey = require('homey');
 const { BrinkClient } = require('../../lib/BrinkClient');
-const { TARGETS } = require('./targets');
+const { prepareDevice } = require('../../lib/pairing');
+const { LegacyFirmwareClient } = require('../../lib/LegacyFirmwareClient');
+const { discoverAdapters } = require('../../lib/adapterDiscovery');
+const { resolveAdapterIdentity } = require('../../lib/adapterIdentityLookup');
 
 module.exports = class Brink400Driver extends Homey.Driver {
   async onInit() {
@@ -35,46 +37,90 @@ module.exports = class Brink400Driver extends Homey.Driver {
       .registerRunListener(({ device, hysteresis }) => device.setBypassHysteresis(hysteresis));
   }
 
-  async onPairListDevices() {
-    const pairedIds = new Set(this.getDevices().map((device) => device.getData().id));
-    const devices = [];
+  async onRepair(session, device) {
+    session.setHandler('repair_details', async () => ({host: device.getStoreValue('host')}));
+    session.setHandler('connection_state', async () => device.getConnectionState());
+    session.setHandler('connection_enabled', async input => device.setConnectionEnabled(input && input.enabled));
+    session.setHandler('repair_address', async (input) => {
+      const host = input && input.host;
+      if (this.getDevices().some(other => other !== device && other.getStoreValue('host') === host)) {
+        throw new Error(this.homey.__('pair.errors.already_added'));
+      }
+      try { return await device.repairAddress(host); }
+      catch (error) {
+        const known = ['invalid_address', 'wrong_model', 'invalid_adapter', 'identity_missing',
+          'identity_mismatch', 'credential_missing'];
+        throw new Error(this.homey.__(`repair.errors.${known.includes(error.message) ? error.message : 'failed'}`));
+      }
+    });
+  }
 
-    for (const target of TARGETS) {
-      if (pairedIds.has(target.id)) continue;
+  async onPair(session) {
+    // State belongs to this pairing session; two open sessions cannot share a token.
+    let candidate = null;
+    let firmwarePrepared = null;
+    const installationError = error => new Error(this.homey.__(`install.errors.${[
+      'firmware_unavailable', 'adapter_password_invalid', 'already_added',
+      'installation_pending', 'confirmation_required', 'identity_missing',
+    ].includes(error.message) ? error.message : 'failed'}`));
+    const discoveredIdentity = host => resolveAdapterIdentity(this.homey, host);
+    session.setHandler('firmware_prepare', async input => {
+      firmwarePrepared = null;
       try {
-        const client = new BrinkClient({ host: target.host });
-        const [auth, capabilities] = await Promise.all([
-          client.getAuthStatus(),
-          client.getCapabilities(),
-        ]);
-        if (!auth || auth.paired || !auth.initial_pairing_available) continue;
-        if (!capabilities || capabilities.schema_version !== 1 ||
-            capabilities.target_slave !== target.slave ||
-            capabilities.target_family !== target.family) continue;
-
-        // Homey stores the client-generated token only after Add Device. Merely
-        // opening or cancelling this list cannot pair either adapter.
-        const token = crypto.randomBytes(32).toString('hex');
-        devices.push({
-          name: target.name,
-          data: { id: target.id },
-          store: {
-            host: target.host,
-            targetSlave: target.slave,
-            targetFamily: target.family,
-            token,
-            needsPairing: true,
-          },
-          settings: { poll_interval_seconds: 15 },
+        firmwarePrepared = await this.homey.app.firmwareInstaller.inspect({
+          host: input?.host, family: input?.family, password: input?.password,
+          expectedMac: await discoveredIdentity(input?.host),
+        });
+        return firmwarePrepared;
+      } catch (error) { throw installationError(error); }
+    });
+    session.setHandler('firmware_install', async input => {
+      try {
+        const mac = await discoveredIdentity(input?.host);
+        if (!firmwarePrepared || firmwarePrepared.host !== input?.host ||
+            firmwarePrepared.family !== input?.family || firmwarePrepared.sha256 !== input?.sha256 ||
+            firmwarePrepared.mac !== mac)
+          throw new Error('confirmation_required');
+        firmwarePrepared = null;
+        return await this.homey.app.firmwareInstaller.install({
+          host: input?.host, family: input?.family, password: input?.password,
+          confirmedSha256: input?.sha256, expectedMac: mac,
+        });
+      } catch (error) { throw installationError(error); }
+    });
+    session.setHandler('firmware_state', async input => {
+      try {
+        const installer = this.homey.app.firmwareInstaller;
+        return installer.state(input?.host) ? await installer.reconcile(input.host) : null;
+      } catch (error) { throw installationError(error); }
+    });
+    session.setHandler('discover_adapters', async () => discoverAdapters({
+      results: this.homey.discovery.getStrategy('brink-adapters').getDiscoveryResults(),
+      devices: this.getDevices(),
+      semanticClient: host => new BrinkClient({ host, timeoutMs: 2000 }),
+      legacyClient: host => new LegacyFirmwareClient({ host, timeoutMs: 2000 }),
+    }));
+    session.setHandler('configure_adapter', async (input) => {
+      candidate = null;
+      try {
+        candidate = await prepareDevice({
+          host: input && input.host, family: input && input.family,
+          devices: this.getDevices(),
+          createClient: (host) => new BrinkClient({ host }),
         });
       } catch (error) {
-        this.log(`${target.name} niet beschikbaar voor pairing: ${error.message}`);
+        const known = ['invalid_address', 'wrong_model', 'already_added', 'invalid_adapter',
+          'already_paired', 'pairing_closed'];
+        throw new Error(this.homey.__(`pair.errors.${known.includes(error.message) ? error.message : 'unreachable'}`));
       }
-    }
-
-    if (devices.length === 0) {
-      throw new Error('Geen ongekoppelde Brink-adapter met een passend 3c/7c-doel gevonden.');
-    }
-    return devices;
+      return true;
+    });
+    session.setHandler('list_devices', async () => {
+      if (!candidate) throw new Error(this.homey.__('pair.errors.configure_first'));
+      if (this.getDevices().some(device => device.getStoreValue('host') === candidate.store.host)) {
+        throw new Error(this.homey.__('pair.errors.already_added'));
+      }
+      return [candidate];
+    });
   }
 };

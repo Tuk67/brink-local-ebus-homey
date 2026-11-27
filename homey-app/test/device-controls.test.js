@@ -15,6 +15,7 @@ function fixture() {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../drivers/brink400/device.js'), 'utf8'), context);
   const device = new context.module.exports();
   device.homey = {
+    __: key => key,
     setTimeout: (cb, ms) => { timers.set(++id, { cb, ms }); return id; },
     clearTimeout: (key) => timers.delete(key),
   };
@@ -78,4 +79,43 @@ test('busy writes and failed extra reads do not trigger retries or further write
   device.writeInProgress = false;
   for (let i = 0; i < 11; i++) await next();
   assert.equal(reads, 11); assert.equal(timers.size, 0);
+});
+
+function readingFixture() {
+ const {device}=fixture();const values={'measure_temperature.outside':10};const triggers=[];
+ device.target={family:'Excellent400',slave:'7c'};
+ device.getCapabilityValue=key=>values[key]??null;
+ device.hasCapability=key=>key==='measure_temperature.outside';
+ device.error=()=>{};
+ device.setCapabilityValue=async(key,value)=>{if(typeof value!=='number'||!Number.isFinite(value))throw Error('invalid sensor');values[key]=value;};
+ device.driver={outsideTemperatureChangedTrigger:{trigger:async(d,t)=>{if(!Number.isFinite(t.temperature))throw Error('invalid temperature token');triggers.push(t.temperature);}}};
+ device.setAvailable=async()=>{device.available=true;};
+ device.setUnavailable=async(message)=>{device.available=false;device.reason=message;};
+ return {device,values,triggers};
+}
+test('missing or malformed temperature never publishes a sensor value or Flow token',async()=>{
+ for(const value of [null,undefined,{},'12',NaN,Infinity]){
+  const {device,values,triggers}=readingFixture();
+  await device.applyStatus({outside_temperature_c:value});
+  assert.equal(values['measure_temperature.outside'],10);assert.deepEqual(triggers,[]);
+ }
+});
+test('temperature initialization, unchanged readings and real changes have distinct behavior',async()=>{
+ const {device,values,triggers}=readingFixture();
+ values['measure_temperature.outside']=null;
+ await device.applyStatus({outside_temperature_c:10});assert.deepEqual(triggers,[]);
+ await device.applyStatus({outside_temperature_c:10});assert.deepEqual(triggers,[]);
+ await device.applyStatus({outside_temperature_c:0});assert.deepEqual(triggers,[0]);
+ await device.applyStatus({outside_temperature_c:-2});assert.deepEqual(triggers,[0,-2]);
+});
+test('restart with empty cache becomes unavailable without invalid Flow, then recovers automatically',async()=>{
+ const {device,values,triggers}=readingFixture();
+ const status={schema_version:1,target_family:'Excellent400',target_slave:'7c',outside_temperature_c:null,
+  fan_mode_age_ms:1,bypass_status_age_ms:1,outside_temperature_age_ms:1};
+ device.client={getStatus:async()=>status};
+ await assert.rejects(device.poll(),/waiting_readings/);
+ assert.equal(device.available,false);assert.deepEqual(triggers,[]);assert.equal(values['measure_temperature.outside'],10);
+ status.outside_temperature_c=11;
+ await device.poll();assert.equal(device.available,true);assert.deepEqual(triggers,[11]);
+ await device.poll();assert.deepEqual(triggers,[11]);
 });

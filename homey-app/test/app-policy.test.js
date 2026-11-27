@@ -8,26 +8,6 @@ const test = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const read = (relative) => fs.readFileSync(path.join(ROOT, relative), 'utf8');
 
-test('pairing uses explicit configurable adapter/slave identities and only posts after Add Device', () => {
-  const driver = read('drivers/brink400/driver.js');
-  const device = read('drivers/brink400/device.js');
-  const targets = read('drivers/brink400/targets.js');
-  const pairSection = driver.split('async onPairListDevices()', 2)[1];
-  assert.match(targets, /host: '192\.0\.2\.40'/);
-  assert.match(targets, /slave: '7c'/);
-  assert.match(targets, /id: 'brink-excellent400-example'/);
-  assert.match(targets, /host: '192\.0\.2\.30'/);
-  assert.match(targets, /slave: '3c'/);
-  assert.match(targets, /id: 'brink-excellent300-example'/);
-  assert.match(pairSection, /capabilities\.target_slave !== target\.slave/);
-  assert.match(pairSection, /capabilities\.target_family !== target\.family/);
-  assert.doesNotMatch(pairSection, /\.pair\(/);
-  assert.match(device, /this\.client\.pair\(token\)/);
-  assert.match(device, /this\.getData\(\)\.id !== this\.target\.id/);
-  assert.match(device, /status\.target_slave !== this\.target\.slave/);
-  assert.doesNotMatch(read('drivers/brink400/driver.settings.compose.json'), /"host"/);
-});
-
 test('write path has one POST and read-only result polling', () => {
   const device = read('drivers/brink400/device.js');
   const runWrite = device.split('async runWrite', 2)[1].split('setFanMode', 1)[0];
@@ -141,5 +121,17 @@ test('visible layer contains the selected readings, writes and flow cards', () =
   }
   for (const id of ['set_fan_mode', 'set_profile_flow', 'set_bypass_mode']) {
     assert.ok(flow.actions.some((card) => card.id === id), id);
+  }
+});
+
+
+test('each custom pairing and repair view exists in its Homey route folder', () => {
+  const driver = JSON.parse(read('drivers/brink400/driver.compose.json'));
+  for (const kind of ['pair', 'repair']) {
+    for (const view of driver[kind] || []) {
+      if (view.template) continue;
+      const relative = `drivers/brink400/${kind}/${view.id}.html`;
+      assert.ok(fs.existsSync(path.join(ROOT, relative)), `Missing Homey view: ${relative}`);
+    }
   }
 });
