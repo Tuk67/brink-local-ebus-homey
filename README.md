@@ -38,7 +38,7 @@ The original production device and Flows were preserved; see the
   sooner. Failed eBUS measurements are not automatically retried.
 - Existing authenticated, allowlisted writes and forced readback remain in use.
 
-See [the release notes](docs/RELEASE_v8.0-brink-standalone.9-secure-semantic-api.md)
+See [the release notes](docs/RELEASE_HOMEY_0.5.2.md)
 for the validation scope and known limits.
 
 ## Repository layout
