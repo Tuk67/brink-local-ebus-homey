@@ -8,7 +8,8 @@
   <select class="homey-form-select" id="discovered" aria-label="Adapters" hidden></select>
   <div class="homey-form-group">
     <label class="homey-form-label" for="family" data-i18n="pair.model"></label>
-    <select class="homey-form-select" id="family">
+    <select class="homey-form-select" id="family" required>
+      <option value="" disabled selected data-i18n="pair.choose_model"></option>
       <option value="Excellent300">Excellent 300</option>
       <option value="Excellent400">Excellent 400</option>
     </select>
@@ -86,10 +87,11 @@
     const selected = element('discovered').selectedOptions[0];
     if (!selected.value) return;
     element('host').value = selected.value;
-    if (selected.dataset.family) element('family').value = selected.dataset.family;
+    element('family').value = selected.dataset.family || '';
     resetPreview(); element('installation').hidden = selected.dataset.kind !== 'stock';
   });
   element('prepare').addEventListener('click', async () => {
+    if (!element('family').reportValidity()) return;
     element('prepare').disabled = true; element('error').textContent = ''; resetPreview();
     try {
       prepared = await Homey.emit('firmware_prepare', {...input(), password: element('password').value});

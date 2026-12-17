@@ -1,6 +1,6 @@
 {
   "id": "com.local.brink400",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "compatibility": ">=12.0.1",
   "runtime": "nodejs",
   "platforms": [
@@ -9,8 +9,8 @@
   "sdk": 3,
   "brandColor": "#E10000",
   "name": {
-    "en": "Brink",
-    "nl": "Brink"
+    "en": "Brink Local eBUS",
+    "nl": "Brink Local eBUS"
   },
   "description": {
     "en": "Fresh air, controlled locally",
@@ -30,9 +30,9 @@
     ]
   },
   "images": {
-    "small": "/assets/images/product-v2-small.png",
-    "large": "/assets/images/product-v2-large.png",
-    "xlarge": "/assets/images/product-v2-xlarge.png"
+    "small": "/assets/images/home-v3-small.png",
+    "large": "/assets/images/home-v3-large.png",
+    "xlarge": "/assets/images/home-v3-xlarge.png"
   },
   "author": {
     "name": "Tuk67"

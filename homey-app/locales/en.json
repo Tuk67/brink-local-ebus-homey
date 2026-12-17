@@ -15,7 +15,8 @@
       "pairing_closed": "The pairing window is closed. Restart the unpaired adapter and try again within five minutes.",
       "unreachable": "Cannot reach the adapter. Check its IP address, Wi-Fi connection and firmware.",
       "configure_first": "Enter and check the adapter address first."
-    }
+    },
+    "choose_model": "Choose your model"
   },
   "device": {
     "identity": "The adapter does not match this ventilation unit. Check the model and firmware.",
@@ -59,7 +60,7 @@
     "select": "Choose a discovered adapter",
     "none": "No suitable adapter found yet. Try again.",
     "stock": "Standard eBUS adapter",
-    "introduction": "Homey checks whether your adapter supports installation. Automatic firmware installation is currently available for Excellent 400. Enter the adapter password below.",
+    "introduction": "Select Excellent 300 or 400 using the label on your ventilation unit. Enter the adapter password so Homey can check compatibility.",
     "password": "Adapter password",
     "prepare": "Check installation",
     "confirmation": "Homey will replace the adapter firmware for the selected ventilation unit. Wi-Fi settings will be retained. Keep power connected and leave this screen open during upload. Check the model and adapter below before installing.",

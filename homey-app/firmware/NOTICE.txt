@@ -1,11 +1,11 @@
-The included Excellent400 firmware is based on esp-ebus/esp-ebus-firmware
+The included Excellent 300 and 400 firmware is based on esp-ebus/esp-ebus-firmware
 (formerly danielkucera/esp-arduino-ebus) and includes the modified yuhu-/ebus
 library. GPLv3 license text is supplied in LICENSE.txt. Upstream firmware files
 carry GPL-3.0-or-later notices; the vendored eBUS license is preserved in source.
 
 Corresponding source, changes and build settings for this distribution:
-https://github.com/Tuk67/brink-local-ebus-homey/tree/homey-v0.5.2
+https://github.com/Tuk67/brink-local-ebus-homey/tree/homey-v0.5.3
 
-The image is pinned by SHA256 in manifest.json. The corresponding source archive
+Both images are pinned by SHA256 in manifest.json. The corresponding source archive
 is supplied with the GitHub release. No Wi-Fi passwords or pairing credentials
-are included in the distributed firmware image.
+are included in the distributed firmware images.

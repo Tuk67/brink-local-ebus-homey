@@ -7,13 +7,7 @@ through a compatible ESP32-C3 eBUS Wi-Fi adapter. It does not connect to a stand
 Brink Home eModule, the Brink Home portal or a Brink account. Flair support is not
 claimed. No Home Assistant server or separate ebusd service is required.
 
-The live test candidate is Homey 0.5.2, not a public Store release. It includes
-an installation route for stock v7.1.1 / adapter hardware 7.0 connected to
-Excellent400. Installation and first-time pairing through the phone UI were
-completed successfully on 27 November 2026.
-Automatic installation for Excellent300 is not enabled; that model requires the
-matching secured semantic firmware already installed. Other firmware and hardware
-versions are not automatically upgraded.
+Brink Local eBUS 0.5.3 supports guided installation for Excellent 300 and 400 with stock firmware v7.1.1 and adapter hardware 7.0. Other firmware and hardware versions are not automatically upgraded.
 
 The compact candidate does not support enterprise Wi-Fi, outbound HTTPS or MQTT
 TLS. Its firmware source and notices must accompany public binary distribution.
@@ -32,10 +26,9 @@ pairing. No cloud credentials are requested by this app.
 
 1. Start with an adapter that has not already been paired. Restart it to open its
    five-minute initial pairing window.
-2. In Homey, add a device from the Brink app. Select Excellent 300 or Excellent
-   400. Use **Find adapters** to select a compatible unpaired adapter, or enter
+2. In Homey, add a device from Brink Local eBUS. Use **Find adapters** to select a compatible unpaired adapter, or enter
    its local IPv4 address for an already configured semantic adapter.
-3. Choose **Check connection**. The app checks the model and pairing state. This
+3. For a stock adapter, follow the installation steps below. For an adapter with Brink firmware, verify the model and choose **Check connection**. The app checks the model and pairing state. This
    check does not change ventilation settings or claim the adapter.
 4. Select the detected device and confirm **Add Device**. Only then is the pairing
    key stored and sent to the adapter.
@@ -43,9 +36,9 @@ pairing. No cloud credentials are requested by this app.
    time. A temporarily unavailable device with a waiting-for-measurements message
    is expected during initial startup.
 
-### Stock-firmware installation (Excellent400 only)
+### Stock-firmware installation (Excellent 300 and 400)
 
-Discover the adapter first, select Excellent400, enter its adapter password and
+Discover the adapter first. Check the model on the unit label. The stock adapter cannot identify the connected unit. Choose Excellent 300 or Excellent 400, enter the adapter password and
 choose **Check installation**. Check the model and adapter identity shown before
 selecting **Install Brink firmware**. Wi-Fi credentials are migrated on the
 adapter; Homey does not request the Wi-Fi password. Keep adapter power connected.

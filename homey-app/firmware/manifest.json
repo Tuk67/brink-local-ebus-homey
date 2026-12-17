@@ -4,5 +4,11 @@
     "version": "v8.0-brink-standalone.11-onboard2",
     "sha256": "60c4621305fd0b32cedaad692ec07388ac143e4654c38e095b20805f408f3896",
     "file": "excellent400.bin"
+  },
+  "Excellent300": {
+    "family": "Excellent300",
+    "version": "v8.0-brink-standalone.11-onboard2-300",
+    "sha256": "65be97d899a1ec7c8128a00049f50a37a73c0096471417c8ff9125b1d4c3a141",
+    "file": "excellent300.bin"
   }
 }

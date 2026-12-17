@@ -1,9 +1,9 @@
 # Local Brink eBUS adapter and Homey integration
 
 Installation: [user guide](docs/HOMEY_INSTALLATION.md).
-Current release candidate: **Homey 0.5.2**, with guided stock-firmware installation
-for Excellent400 and support for already configured Excellent300 adapters.
-See [release notes and limitations](docs/RELEASE_HOMEY_0.5.2.md).
+Current release candidate: **Homey 0.5.3**, with guided stock-firmware installation
+for Excellent 300 and Excellent 400 adapters.
+See [release notes and limitations](docs/RELEASE_HOMEY_0.5.3.md).
 App Store certification has not yet been completed.
 
 
@@ -20,14 +20,11 @@ The current implementation has been tested on:
   [`esp-arduino-ebus`](https://github.com/danielkucera/esp-arduino-ebus)
 - Homey Pro with Apps SDK v3
 
-Both Excellent models have been tested in a real installation. The stock
-v7.1.1-to-compact-firmware migration, retained Wi-Fi configuration and subsequent
-power-cycle persistence have been demonstrated on Excellent400. First-time installation and new-device pairing through the phone UI passed on
-27 November using a separate private test app and the existing 400 adapter.
-The original production device and Flows were preserved; see the
-[release notes](docs/RELEASE_HOMEY_0.5.2.md).
+Phone installation, pairing and live readings were verified with separate test apps for Excellent 400 on 27 November and Excellent 300 on 17 December 2026. See the [release notes](docs/RELEASE_HOMEY_0.5.3.md).
 
-## What is new in the current release
+## Brink Local eBUS 0.5.3
+
+This update clarifies the local connection in the app name, replaces the store artwork and corrects Dutch text. The following features carry over from 0.5.2.
 
 - Separate firmware builds for Excellent 300 (`0x3c`) and 400 (`0x7c`).
 - Four explicit fan-mode buttons in Homey. The unreliable enum picker was
@@ -38,7 +35,7 @@ The original production device and Flows were preserved; see the
   sooner. Failed eBUS measurements are not automatically retried.
 - Existing authenticated, allowlisted writes and forced readback remain in use.
 
-See [the release notes](docs/RELEASE_HOMEY_0.5.2.md)
+See [the release notes](docs/RELEASE_HOMEY_0.5.3.md)
 for the validation scope and known limits.
 
 ## Repository layout

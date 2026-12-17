@@ -15,7 +15,8 @@
       "pairing_closed": "Het koppelvenster is gesloten. Herstart de ongekoppelde adapter en probeer het binnen vijf minuten opnieuw.",
       "unreachable": "De adapter is niet bereikbaar. Controleer het IP-adres, de wifi-verbinding en de firmware.",
       "configure_first": "Vul eerst het adapteradres in en controleer de verbinding."
-    }
+    },
+    "choose_model": "Kies je model"
   },
   "device": {
     "identity": "De adapter past niet bij dit ventilatietoestel. Controleer het model en de firmware.",
@@ -59,7 +60,7 @@
     "select": "Kies een gevonden adapter",
     "none": "Nog geen geschikte adapter gevonden. Probeer opnieuw.",
     "stock": "Standaard eBUS-adapter",
-    "introduction": "Homey controleert of je adapter geschikt is voor installatie. Automatische firmware-installatie is momenteel beschikbaar voor Excellent 400. Vul hieronder het adapterwachtwoord in.",
+    "introduction": "Kies Excellent 300 of 400 op basis van het typeplaatje van je ventilatietoestel. Vul het adapterwachtwoord in. Homey controleert of de adapter geschikt is.",
     "password": "Adapterwachtwoord",
     "prepare": "Controleer installatie",
     "confirmation": "Homey vervangt de adapterfirmware voor het gekozen ventilatietoestel. De wifi-instellingen blijven behouden. Laat de voeding aangesloten en sluit dit scherm niet tijdens de upload. Controleer het model en de adapter hieronder voordat je installeert.",
@@ -68,7 +69,7 @@
     "states": {
       "upload_started": "De firmware wordt verstuurd. Laat de adapter aangesloten.",
       "waiting_for_restart": "De upload is ontvangen. Wacht ongeveer een minuut en controleer daarna de installatie.",
-      "outcome_unknown": "De upload kon niet worden bevestigd. Wacht een minuut en controleer de installatie. Er wordt niet opnieuw ge?pload.",
+      "outcome_unknown": "De upload kon niet worden bevestigd. Wacht een minuut en controleer de installatie. Er wordt niet opnieuw geüpload.",
       "verification_pending": "De juiste firmware en adapter zijn nog niet bevestigd. Controleer voeding en netwerk en probeer de controle opnieuw. Installeer niet opnieuw.",
       "ready_to_pair": "De firmware is bevestigd. Homey bereidt de koppeling voor."
     },

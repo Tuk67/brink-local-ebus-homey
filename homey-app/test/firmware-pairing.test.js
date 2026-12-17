@@ -33,16 +33,26 @@ test('installation confirmation belongs to the pairing session and discovered MA
   assert.equal(uploads, 1);
 });
 
-test('release loader fails closed without a binary; unproven 300 installation is unavailable', async () => {
-  const { releaseFor } = require('../lib/firmwareRelease');
-  // Firmware binaries are release artifacts, not committed source files.
-  if (fs.existsSync(path.join(__dirname, '../firmware/excellent400.bin'))) {
-    const release = await releaseFor('Excellent400');
-    assert.equal(release.family, 'Excellent400');
+for (const family of ['Excellent300', 'Excellent400']) {
+  test('pinned installation package for ' + family, async () => {
+    const {releaseFor} = require('../lib/firmwareRelease');
+    const file = family.toLowerCase() + '.bin';
+    const entry = require('../firmware/manifest.json')[family];
+    assert.equal(entry.file, file);
+    assert.equal(entry.family, family);
+    assert.equal(entry.version.endsWith('-300'), family === 'Excellent300');
+    if (!fs.existsSync(path.join(__dirname, '../firmware', file))) {
+      await assert.rejects(releaseFor(family), {code:'ENOENT'});
+      return;
+    }
+    const release = await releaseFor(family);
+    assert.equal(release.family, family);
     assert.ok(release.image.length <= 0x140000);
-  } else {
-    await assert.rejects(releaseFor('Excellent400'), { code: 'ENOENT' });
-  }
-  await assert.rejects(releaseFor('Excellent300'), /firmware_unavailable/);
-  await assert.rejects(releaseFor('__proto__'), /firmware_unavailable/);
+    assert.ok(release.image.includes(Buffer.from(entry.version + '\0')));
+  });
+}
+test('unknown models are blocked', async () => {
+  const {releaseFor} = require('../lib/firmwareRelease');
+  for (const name of ['', 'Excellent500', '__proto__'])
+    await assert.rejects(releaseFor(name), /firmware_unavailable/);
 });

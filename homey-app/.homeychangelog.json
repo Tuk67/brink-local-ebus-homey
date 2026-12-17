@@ -1,4 +1,8 @@
 {
+  "0.5.3": {
+    "en": "Guided installation for Excellent 300 and 400. Renamed the app to Brink Local eBUS, updated the store image and clarified adapter requirements. Fixed Dutch text encoding.",
+    "nl": "Begeleide installatie voor Excellent 300 en 400. De app heet nu Brink Local eBUS. De winkelafbeelding is vernieuwd, de adaptervereisten zijn verduidelijkt en Nederlandse tekens zijn hersteld."
+  },
   "0.5.2": {
     "en": "Local Excellent 300/400 control, secure pairing and address repair, with guided firmware installation for supported Excellent 400 adapters.",
     "nl": "Lokale bediening van Excellent 300/400, beveiligde koppeling en adresherstel, met begeleide firmware-installatie voor ondersteunde Excellent 400-adapters."
